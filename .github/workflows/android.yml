@@ -1,0 +1,74 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HAS_KEYSTORE: ${{ secrets.RG_KEYSTORE_BASE64 != '' }}
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Permissão do gradlew
+        run: chmod +x gradlew
+
+      - name: Testes dos cálculos financeiros
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Gerar APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Renomear APK
+        run: |
+          mkdir -p saida
+          cp app/build/outputs/apk/debug/app-debug.apk "saida/RotaDaGestao-v1.0.0-build${{ github.run_number }}.apk"
+
+      - name: Gerar AAB de produção (somente se a chave da Play Store estiver configurada)
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.RG_KEYSTORE_BASE64 }}
+          RG_KEYSTORE_PASSWORD: ${{ secrets.RG_KEYSTORE_PASSWORD }}
+          RG_KEY_ALIAS: ${{ secrets.RG_KEY_ALIAS }}
+          RG_KEY_PASSWORD: ${{ secrets.RG_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export RG_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          ./gradlew bundleRelease assembleRelease --stacktrace
+          cp app/build/outputs/bundle/release/app-release.aab saida/RotaDaGestao-playstore.aab
+          cp app/build/outputs/apk/release/app-release.apk saida/RotaDaGestao-release.apk
+
+      - name: Guardar arquivos da compilação
+        uses: actions/upload-artifact@v4
+        with:
+          name: RotaDaGestao-APK
+          path: saida/*
+
+      - name: Publicar APK para download (aba Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Rota da Gestão — build ${{ github.run_number }}
+          body: |
+            APK pronto para instalar no Android (8.0 ou superior).
+            Baixe o arquivo **.apk** abaixo pelo celular e toque nele para instalar.
+            Atualizações instalam por cima da versão anterior, sem perder os dados.
+          files: saida/*.apk
+          make_latest: true

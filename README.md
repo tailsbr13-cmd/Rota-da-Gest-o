@@ -1,0 +1,64 @@
+# ROTA DA GESTÃO
+
+**Sua estrada, suas conquistas.**
+
+Aplicativo Android de gestão para caminhoneiros autônomos e pequenas frotas. Ele mostra quanto você recebeu, quanto gastou e quanto realmente sobrou em cada mês. Funciona **100% offline**.
+
+![Ícones](docs/visao-geral-icones.png)
+
+## Como baixar o APK
+
+1. Abra a aba **Releases** deste repositório (à direita na página inicial do GitHub, ou em `/releases`).
+2. Na versão mais recente, toque no arquivo **`RotaDaGestao-v1.0.0-buildN.apk`**.
+3. No celular, abra o arquivo baixado e permita "instalar apps desta fonte" quando o Android pedir.
+
+Cada envio de código para a branch `main` gera um APK novo sozinho. Veja [PASSO-A-PASSO-APK.md](PASSO-A-PASSO-APK.md).
+
+## Funcionalidades
+
+| Área | O que faz |
+|---|---|
+| **Início** | Resultado operacional, receita bruta, recebido, pendente, combustível (com média km/L), manutenção, pedágios, outras despesas, km e nº de viagens. Gráficos de receitas x despesas, evolução de 6 meses, distribuição das despesas e comparação entre caminhões. Filtros: mês atual, mês anterior, ano, período personalizado, caminhão ou frota inteira. |
+| **Viagens** | Cadastro rápido de trecho (carregado ou vazio), km **manual**, por **hodômetro** ou por **GPS** (estimativa separada, revisada antes de salvar), valor por km, situação do frete (pendente, recebido ou parcial), ida e volta cadastradas separadamente e ligadas como uma operação. |
+| **Abastecimentos** | Avulsos ou dentro da viagem, sem contar duas vezes. Preço/litro ou total calculado automaticamente. Média km/L pelo método **tanque cheio a tanque cheio**. Sem dados suficientes, nenhuma média é mostrada. |
+| **Despesas** | 15 categorias, ligadas a caminhão e/ou viagem ou independentes, forma de pagamento e despesas **pessoais separadas** do custo do caminhão. |
+| **Manutenção** | Tipo, serviço, oficina, valor, km e próxima manutenção (data ou km), com alerta visual quando vence. |
+| **Recorrentes** | Seguro, rastreador e parcelas lançados automaticamente todo mês. Podem ser pausados e editados, e um índice único no banco impede duplicar lançamentos. |
+| **Relatórios** | Qualquer mês ou ano, por caminhão ou consolidado. Histórico de 12 meses e **PDF** com gráficos, compartilhável pelo WhatsApp, e-mail etc. |
+| **Fechamento mensal** | Todo dia 1º, notificação local com o resumo do mês anterior. Ao tocar nela, o relatório do mês abre. Se um lançamento antigo for alterado, o relatório indica "alterado após o fechamento" e mostra o valor original e o atualizado. |
+| **Ajustes** | Caminhões, tema (escuro, claro ou do sistema), notificações, **backup e restauração** (JSON com verificação SHA-256 e de integridade antes de restaurar), privacidade e versão. |
+
+## Regras financeiras
+
+- **Receita bruta** é a soma dos fretes contratados com saída no período.
+- **Receita recebida** é o dinheiro que efetivamente entrou no período, pela data do recebimento.
+- **Resultado operacional** = recebido − (custos diretos + despesas operacionais). Frete pendente **nunca** conta como dinheiro em caixa.
+- **Resultado com fretes contratados** aparece separado, para analisar a operação mesmo com pagamentos pendentes.
+- Os relatórios individuais **não misturam** caminhões. Despesas sem caminhão entram apenas no consolidado da frota.
+- Dinheiro é guardado em **centavos (inteiro)**, então não há erro de arredondamento.
+
+O exemplo do briefing está nos testes: fretes de R$ 18.500 menos R$ 3.500 de combustível, R$ 700 de pedágios, R$ 1.500 de manutenção e R$ 500 de outras despesas dá **R$ 12.300**.
+
+## Decisões técnicas
+
+- **Kotlin + Jetpack Compose (Material 3)**: nativo, estável e o padrão atual do Android, pronto para a Play Store.
+- **Room (SQLite)**: banco local confiável, com chaves estrangeiras (excluir um caminhão remove o histórico dele).
+- **WorkManager**: tarefa local a cada 6 h que gera as recorrências e o fechamento. Não depende de servidor, e se o celular estiver desligado no dia 1º a notificação sai na próxima execução.
+- **GPS** em serviço de primeiro plano (`foregroundServiceType=location`), com filtro de precisão e de saltos impossíveis.
+- **Gráficos e PDF** desenhados pelo próprio app (Canvas e `PdfDocument`), sem bibliotecas externas e sem internet.
+- **Camadas:** `domain/` (regras e cálculos puros, testáveis), `data/` (Room, repositório, backup), `ui/` (telas), `work/` (notificações, GPS), `util/` (PDF).
+- minSdk 26 (Android 8.0), targetSdk 35.
+
+## Testes
+
+`app/src/test/.../domain` tem 20 testes dos cálculos: resultado operacional, pendentes x recebidos, recebimento em outro mês, caminhões separados, despesa pessoal, ida/volta vazia e carregada, valor por km, divisão por zero, hodômetro, abastecimento sem duplicar, média km/L (tanque cheio, parcial no meio, dados insuficientes, por caminhão e por período), formatação e leitura de R$, datas e recorrências (sem duplicar, último dia do mês, pausadas). Eles rodam automaticamente no GitHub antes de gerar o APK.
+
+```
+./gradlew testDebugUnitTest assembleDebug
+```
+
+## Publicação na Play Store
+
+Veja a parte 3 de [PASSO-A-PASSO-APK.md](PASSO-A-PASSO-APK.md).
+
+> **Atenção à marca:** a logo mostra o emblema da Volkswagen. Para publicar na Play Store, confirme que você pode usar a marca. Marcas de terceiros no ícone podem levar o Google a recusar o app.

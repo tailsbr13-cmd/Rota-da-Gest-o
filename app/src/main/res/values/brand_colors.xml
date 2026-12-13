@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paleta extraída da logo Rota da Gestão -->
+<resources>
+    <color name="rota_navy_950">#FF02091E</color>      <!-- fundo principal / splash -->
+    <color name="rota_navy_900">#FF001233</color>
+    <color name="rota_navy_700">#FF00286B</color>
+    <color name="rota_blue_metal">#FF003B7D</color>
+    <color name="rota_blue_electric">#FF1E9BFF</color> <!-- destaques -->
+    <color name="rota_graphite">#FF4A4F57</color>
+    <color name="rota_silver">#FFC9D1DB</color>
+    <color name="rota_white">#FFF5F7FA</color>
+    <color name="rota_positive">#FF2ECC71</color>
+    <color name="rota_negative">#FFE5484D</color>
+    <color name="ic_launcher_background">#FF02091E</color>
+</resources>
