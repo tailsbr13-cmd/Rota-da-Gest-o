@@ -244,6 +244,30 @@ class Repository(private val db: AppDatabase) {
         db.tolls().insertAll(d.tolls)
     }
 
+    // ---------- Saúde do banco (antes/depois de atualizações) ----------
+    /** Grava no arquivo principal tudo o que estiver no log do SQLite (WAL). */
+    suspend fun checkpoint() {
+        db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
+    }
+
+    /** Quantidade de registros por tabela. */
+    suspend fun counts(): Map<String, Int> {
+        val d = db.openHelper.readableDatabase
+        return listOf("trucks", "trips", "fuelings", "tolls", "expenses", "maintenances", "recurring_expenses", "monthly_closings").associateWith { t ->
+            d.query("SELECT COUNT(*) FROM $t").use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+        }
+    }
+
+    /** PRAGMA integrity_check + foreign_key_check. Retorna null se estiver tudo certo, ou a descrição do problema. */
+    suspend fun integrityProblem(): String? {
+        val d = db.openHelper.readableDatabase
+        val integrity = d.query("PRAGMA integrity_check").use { c -> if (c.moveToFirst()) c.getString(0) else "sem resposta" }
+        if (!integrity.equals("ok", ignoreCase = true)) return "integridade: $integrity"
+        val fkProblems = d.query("PRAGMA foreign_key_check").use { it.count }
+        if (fkProblems > 0) return "$fkProblems relacionamento(s) inválido(s)"
+        return null
+    }
+
     companion object {
         @Volatile private var instance: Repository? = null
         fun get(context: Context): Repository = instance ?: synchronized(this) {

@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import br.com.rotadagestao.ui.AppViewModel
 import br.com.rotadagestao.ui.RotaApp
+import br.com.rotadagestao.update.UpdateManager
 import br.com.rotadagestao.work.Notifications
 
 class MainActivity : ComponentActivity() {
@@ -29,6 +30,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(UpdateManager.EXTRA_OPEN_UPDATE, false) == true) {
+            vm.requestOpenUpdates()
+            intent.removeExtra(UpdateManager.EXTRA_OPEN_UPDATE)
+        }
         val period = intent?.getStringExtra(Notifications.EXTRA_OPEN_PERIOD) ?: return
         vm.openReportPeriod(period)
         intent.removeExtra(Notifications.EXTRA_OPEN_PERIOD)

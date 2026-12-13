@@ -29,6 +29,8 @@ Cada envio de código para a branch `main` gera um APK novo sozinho. Veja [PASSO
 | **Recorrentes** | Seguro, rastreador e parcelas lançados automaticamente todo mês. Podem ser pausados e editados, e um índice único no banco impede duplicar lançamentos. |
 | **Relatórios** | Qualquer mês ou ano, por caminhão ou consolidado. Histórico de 12 meses e **PDF** com gráficos, compartilhável pelo WhatsApp, e-mail etc. |
 | **Fechamento mensal** | Todo dia 1º, notificação local com o resumo do mês anterior. Ao tocar nela, o relatório do mês abre. Se um lançamento antigo for alterado, o relatório indica "alterado após o fechamento" e mostra o valor original e o atualizado. |
+| **Proteção de dados** | Cada registro é gravado no banco do aparelho ao salvar. O **backup automático** vai para uma pasta escolhida por você (seletor do Android), depois de cada alteração, todos os dias e antes de atualizar, guardando os 15 últimos dias. Com o app vazio, a tela inicial oferece **restaurar**. Toda restauração confere a integridade e pede confirmação. |
+| **Atualizações** | Consulta o **GitHub Releases** a cada 12 h e avisa com a notificação "VER ATUALIZAÇÃO" ou com um aviso dentro do app. A tela mostra versão, data, novidades e tamanho. O download tem progresso e pode ser cancelado. Antes de chamar o instalador do Android, o app confere **SHA-256**, **assinatura digital**, pacote e versão (sem downgrade). Depois de atualizar, confere a integridade do banco e se nenhum registro sumiu. |
 | **Ajustes** | Caminhões, tema (escuro, claro ou do sistema), notificações, **backup e restauração** (JSON com verificação SHA-256 e de integridade antes de restaurar), privacidade e versão. |
 
 ## Regras financeiras
@@ -57,11 +59,18 @@ O exemplo do briefing está nos testes: fretes de R$ 18.500 menos R$ 3.500 de co
 
 ## Testes
 
-`app/src/test/.../domain` tem 38 testes: cálculos: resultado operacional, pendentes x recebidos, recebimento em outro mês, caminhões separados, despesa pessoal, ida/volta vazia e carregada, valor por km, divisão por zero, hodômetro, abastecimento sem duplicar, média km/L (tanque cheio, parcial no meio, dados insuficientes, por caminhão e por período), formatação e leitura de R$, datas, recorrências (sem duplicar, último dia do mês, pausadas) e busca de cidades (base completa, acentos, mínimo de 2 letras, filtro por UF, cidades já usadas primeiro). Eles rodam automaticamente no GitHub antes de gerar o APK.
+`app/src/test/.../domain` tem 44 testes de JVM e 5 de banco real (Robolectric): cálculos: resultado operacional, pendentes x recebidos, recebimento em outro mês, caminhões separados, despesa pessoal, ida/volta vazia e carregada, valor por km, divisão por zero, hodômetro, abastecimento sem duplicar, média km/L (tanque cheio, parcial no meio, dados insuficientes, por caminhão e por período), formatação e leitura de R$, datas, recorrências (sem duplicar, último dia do mês, pausadas) e busca de cidades (base completa, acentos, mínimo de 2 letras, filtro por UF, cidades já usadas primeiro). Eles rodam automaticamente no GitHub antes de gerar o APK.
 
 ```
 ./gradlew testDebugUnitTest assembleDebug
 ```
+
+## Atualização automática (como funciona por trás)
+
+- `versionCode` = número da compilação no GitHub (`GITHUB_RUN_NUMBER`), que só aumenta. `applicationId` é fixo (`br.com.rotadagestao`).
+- A cada compilação, o CI anexa à release o APK e o `update.json` (versão, SHA-256, tamanho, minSdk e novidades de `RELEASE_NOTES.md`). Para publicar uma versão nova, basta editar `versionName` e `RELEASE_NOTES.md` e enviar para a `main`.
+- Testes de migração com SQLite real (Robolectric): o CI cria bancos nos formatos v1 e v2 com dados, abre com a versão atual e confere que nada se perdeu. Também testa o backup completo, de ida e volta, e um arquivo adulterado.
+- Para a Play Store, compile com `RG_PLAY_STORE=true`: o atualizador fica desligado, porque a loja não permite autoatualização.
 
 ## Publicação na Play Store
 

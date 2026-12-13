@@ -13,8 +13,13 @@ android {
         applicationId = "br.com.rotadagestao"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        // versionCode = número da compilação no GitHub (sempre maior que o anterior => nunca há downgrade).
+        // Fora do GitHub usa o valor fixo abaixo.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 3
+        versionName = "1.3.0"
+        // Atualizador via GitHub Releases (desligue para a versão da Play Store: a loja não permite autoatualização).
+        buildConfigField("String", "UPDATE_REPO", "\"tailsbr13-cmd/Rota-da-Gest-o\"")
+        buildConfigField("boolean", "UPDATER_ENABLED", (System.getenv("RG_PLAY_STORE") != "true").toString())
     }
 
     // Assinatura de release opcional: configure os "secrets" no GitHub (ver PUBLICACAO.md).
@@ -59,6 +64,7 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -90,5 +96,10 @@ dependencies {
     implementation("androidx.room:room-ktx:$room")
     ksp("androidx.room:room-compiler:$room")
 
+    implementation("androidx.documentfile:documentfile:1.0.1")
+
     testImplementation("junit:junit:4.13.2")
+    // Testes de migração do banco com SQLite real (Robolectric)
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }

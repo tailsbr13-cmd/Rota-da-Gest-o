@@ -18,6 +18,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import br.com.rotadagestao.MainActivity
 import br.com.rotadagestao.R
+import br.com.rotadagestao.data.AutoBackup
 import br.com.rotadagestao.data.MonthlyClosingEntity
 import br.com.rotadagestao.data.Repository
 import br.com.rotadagestao.data.Settings
@@ -97,6 +98,8 @@ class DailyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result = try {
         val repo = Repository.get(applicationContext)
         repo.generateRecurring()
+        // Backup periódico na pasta escolhida (só grava se algo mudou).
+        AutoBackup.run(applicationContext)
         val pending = repo.ensureClosing()
         if (pending != null && Settings.get(applicationContext).state.value.notifications) {
             if (Notifications.showClosing(applicationContext, pending)) repo.markNotified(pending)

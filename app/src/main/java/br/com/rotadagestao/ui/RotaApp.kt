@@ -59,6 +59,7 @@ import br.com.rotadagestao.ui.screens.TripFormScreen
 import br.com.rotadagestao.ui.screens.TripsScreen
 import br.com.rotadagestao.ui.screens.TruckFormScreen
 import br.com.rotadagestao.ui.screens.TrucksScreen
+import br.com.rotadagestao.ui.screens.UpdateScreen
 import br.com.rotadagestao.ui.theme.RotaTheme
 
 /** Rotas de navegação. Parâmetros opcionais usam -1 como "nenhum". */
@@ -72,6 +73,7 @@ object Routes {
     const val BACKUP = "backup"
     const val PRIVACY = "privacy"
     const val ABOUT = "about"
+    const val UPDATES = "updates"
 
     fun tripForm(id: Long = -1, returnOf: Long = -1) = "trip/edit?id=$id&returnOf=$returnOf"
     fun tripDetail(id: Long) = "tripdetail/$id"
@@ -97,6 +99,7 @@ fun RotaApp(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val openReport by vm.openReport.collectAsStateWithLifecycle()
+    val openUpdates by vm.openUpdates.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
 
@@ -117,6 +120,9 @@ fun RotaApp(vm: AppViewModel) {
             snackbar.showSnackbar(m)
             vm.messageShown()
         }
+    }
+    LaunchedEffect(openUpdates) {
+        if (openUpdates) nav.navigate(Routes.UPDATES) { launchSingleTop = true }
     }
     LaunchedEffect(openReport) {
         if (openReport != null) nav.navigate(Routes.REPORTS) { launchSingleTop = true }
@@ -179,7 +185,8 @@ private fun AppNavHost(nav: NavHostController, vm: AppViewModel) {
     ) {
         composable(Routes.HOME) {
             HomeScreen(vm, onNewTrip = { nav.navigate(Routes.tripForm()) }, onNewTruck = { nav.navigate(Routes.truckForm()) },
-                onOpenTrips = { nav.goTab(Routes.TRIPS) })
+                onOpenTrips = { nav.goTab(Routes.TRIPS) }, onRestore = { nav.navigate(Routes.BACKUP) },
+                onUpdates = { nav.navigate(Routes.UPDATES) })
         }
         composable(Routes.TRIPS) {
             TripsScreen(
@@ -210,7 +217,8 @@ private fun AppNavHost(nav: NavHostController, vm: AppViewModel) {
                 onBackup = { nav.navigate(Routes.BACKUP) },
                 onReports = { nav.goTab(Routes.REPORTS) },
                 onPrivacy = { nav.navigate(Routes.PRIVACY) },
-                onAbout = { nav.navigate(Routes.ABOUT) }
+                onAbout = { nav.navigate(Routes.ABOUT) },
+                onUpdates = { nav.navigate(Routes.UPDATES) }
             )
         }
         composable(Routes.TRUCKS) {
@@ -262,5 +270,6 @@ private fun AppNavHost(nav: NavHostController, vm: AppViewModel) {
         composable(Routes.BACKUP) { BackupScreen(vm, onBack = back) }
         composable(Routes.PRIVACY) { PrivacyScreen(onBack = back) }
         composable(Routes.ABOUT) { AboutScreen(onBack = back) }
+        composable(Routes.UPDATES) { UpdateScreen(vm, onBack = back) }
     }
 }

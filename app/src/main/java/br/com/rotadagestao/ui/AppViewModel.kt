@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.rotadagestao.data.AppData
+import br.com.rotadagestao.data.AutoBackup
 import br.com.rotadagestao.data.Backup
 import br.com.rotadagestao.data.BackupContent
 import br.com.rotadagestao.data.ExpenseEntity
@@ -45,6 +46,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _openReport = MutableStateFlow<YearMonth?>(null)
     val openReport: StateFlow<YearMonth?> = _openReport.asStateFlow()
 
+    /** Pedido para abrir a tela de atualização (vindo da notificação). */
+    private val _openUpdates = MutableStateFlow(false)
+    val openUpdates: StateFlow<Boolean> = _openUpdates.asStateFlow()
+    fun requestOpenUpdates() { _openUpdates.value = true }
+    fun updatesOpened() { _openUpdates.value = false }
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -71,6 +78,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val id = withContext(Dispatchers.IO) { block() }
+                // Registro já gravado no banco local; agenda o backup automático na pasta externa.
+                AutoBackup.scheduleAfterChange(getApplication())
                 onDone(id)
             } catch (e: Exception) {
                 _message.value = "Não foi possível salvar: " + (e.message ?: "erro desconhecido")
@@ -136,6 +145,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
+                    // Cópia de segurança dos dados atuais antes de substituir (permite desfazer).
+                    if (!repo.snapshot().isEmpty || repo.snapshot().trucks.isNotEmpty()) AutoBackup.safetyCopy(getApplication(), "antes-da-restauracao")
                     repo.replaceAll(Backup.sanitize(content.data))
                     settingsStore.restore(content.settings)
                 }

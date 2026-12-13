@@ -48,6 +48,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.rotadagestao.domain.FinanceCalculator
 import br.com.rotadagestao.domain.Formats
 import br.com.rotadagestao.domain.Period
+import br.com.rotadagestao.domain.UpdateDecision
+import br.com.rotadagestao.update.CheckState
+import br.com.rotadagestao.update.UpdateManager
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.width
 import br.com.rotadagestao.ui.AppViewModel
 import br.com.rotadagestao.ui.DashboardFilter
 import br.com.rotadagestao.ui.components.BarGroup
@@ -69,11 +77,14 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun HomeScreen(vm: AppViewModel, onNewTrip: () -> Unit, onNewTruck: () -> Unit, onOpenTrips: () -> Unit) {
+fun HomeScreen(vm: AppViewModel, onNewTrip: () -> Unit, onNewTruck: () -> Unit, onOpenTrips: () -> Unit, onRestore: () -> Unit, onUpdates: () -> Unit) {
     val data by vm.data.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val today = LocalDate.now()
+    val ctx = LocalContext.current
     val ext = LocalExtra.current
+    val updateCheck by UpdateManager.check.collectAsStateWithLifecycle()
+    val health by UpdateManager.health.collectAsStateWithLifecycle()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -94,6 +105,30 @@ fun HomeScreen(vm: AppViewModel, onNewTrip: () -> Unit, onNewTruck: () -> Unit, 
         ) {
             item { BrandHeader("Sua estrada, suas conquistas.") }
 
+            // Aviso de atualização (aparece mesmo com as notificações desativadas)
+            val uc = updateCheck
+            if (uc is CheckState.Done && uc.decision == UpdateDecision.AVAILABLE && uc.release != null) item {
+                RCard(onClick = onUpdates) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Nova atualização disponível!", style = MaterialTheme.typography.titleSmall)
+                            Text("Versão " + uc.release.versionName + " · toque para ver as novidades", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            val h = health
+            if (h != null && !h.ok) item {
+                RCard(onClick = onRestore) {
+                    Text("Atenção após a atualização", style = MaterialTheme.typography.titleSmall, color = ext.negative)
+                    Text(h.message, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { UpdateManager.dismissHealth(ctx) }) { Text("Entendi") }
+                }
+            }
+
             if (data.loaded && data.trucks.isEmpty()) {
                 item {
                     RCard {
@@ -102,6 +137,20 @@ fun HomeScreen(vm: AppViewModel, onNewTrip: () -> Unit, onNewTruck: () -> Unit, 
                             "Cadastre seu primeiro caminhão para registrar viagens, abastecimentos e despesas.",
                             "Cadastrar caminhão", onNewTruck
                         )
+                    }
+                }
+                // App vazio (primeira instalação ou reinstalação): oferece restaurar um backup.
+                item {
+                    RCard(onClick = onRestore) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Restore, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Já usava o Rota da Gestão?", style = MaterialTheme.typography.titleSmall)
+                                Text("Restaure seus dados a partir da pasta de backup ou de um arquivo.", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
                 return@LazyColumn

@@ -1,7 +1,10 @@
 package br.com.rotadagestao
 
 import android.app.Application
+import br.com.rotadagestao.data.AutoBackup
 import br.com.rotadagestao.data.CityDatabase
+import br.com.rotadagestao.update.UpdateCheckWorker
+import br.com.rotadagestao.update.UpdateManager
 import br.com.rotadagestao.data.Repository
 import br.com.rotadagestao.work.DailyWorker
 import br.com.rotadagestao.work.GpsTracker
@@ -23,5 +26,11 @@ class RotaApplication : Application() {
         appScope.launch { runCatching { Repository.get(this@RotaApplication).generateRecurring() } }
         // Base de municípios (offline) carregada em segundo plano para as sugestões de cidade.
         appScope.launch { runCatching { CityDatabase.load(this@RotaApplication) } }
+        // Backup automático e atualizações
+        AutoBackup.refresh(this)
+        UpdateManager.createChannel(this)
+        UpdateCheckWorker.schedule(this)
+        // Depois de uma atualização: confere se o banco continua íntegro e se nada sumiu.
+        appScope.launch { runCatching { UpdateManager.afterStartup(this@RotaApplication) } }
     }
 }

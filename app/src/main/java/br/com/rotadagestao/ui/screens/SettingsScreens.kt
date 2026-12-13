@@ -36,6 +36,12 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import br.com.rotadagestao.data.AutoBackup
+import br.com.rotadagestao.data.BackupFile
+import kotlinx.coroutines.launch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -72,6 +78,7 @@ import br.com.rotadagestao.ui.components.DeleteAction
 import br.com.rotadagestao.ui.components.EmptyState
 import br.com.rotadagestao.ui.components.Field
 import br.com.rotadagestao.ui.components.FormColumn
+import br.com.rotadagestao.ui.components.KeyValue
 import br.com.rotadagestao.ui.components.NumberField
 import br.com.rotadagestao.ui.components.PrimaryButton
 import br.com.rotadagestao.ui.components.RCard
@@ -99,7 +106,7 @@ private fun NavRow(icon: ImageVector, title: String, subtitle: String? = null, o
 }
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onTrucks: () -> Unit, onBackup: () -> Unit, onReports: () -> Unit, onPrivacy: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(vm: AppViewModel, onTrucks: () -> Unit, onBackup: () -> Unit, onReports: () -> Unit, onPrivacy: () -> Unit, onAbout: () -> Unit, onUpdates: () -> Unit) {
     val data by vm.data.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -142,11 +149,14 @@ fun SettingsScreen(vm: AppViewModel, onTrucks: () -> Unit, onBackup: () -> Unit,
             }
             SectionTitle("Dados")
             RCard {
-                NavRow(Icons.Default.Backup, "Backup e restauração", "Exportar ou importar todos os dados", onBackup)
+                val auto by AutoBackup.state.collectAsStateWithLifecycle()
+                NavRow(Icons.Default.Backup, "Backup e restauração",
+                    if (auto.enabled) "Automático ligado · " + (auto.folderName ?: "pasta escolhida") else "Backup automático desligado — toque para configurar", onBackup)
                 NavRow(Icons.Default.PictureAsPdf, "Exportar relatórios em PDF", "Escolha o período em Relatórios", onReports)
             }
             SectionTitle("Sobre")
             RCard {
+                NavRow(Icons.Default.SystemUpdate, "Atualizações", "Versão " + BuildConfig.VERSION_NAME + " · verificar novas versões", onUpdates)
                 NavRow(Icons.Default.Info, "Informações do aplicativo", "Versão " + BuildConfig.VERSION_NAME, onAbout)
                 NavRow(Icons.Default.PrivacyTip, "Política de privacidade", null, onPrivacy)
             }
@@ -256,9 +266,17 @@ fun TruckFormScreen(vm: AppViewModel, id: Long, onBack: () -> Unit) {
 
 @Composable
 fun BackupScreen(vm: AppViewModel, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val data by vm.data.collectAsStateWithLifecycle()
+    val auto by AutoBackup.state.collectAsStateWithLifecycle()
     var pending by remember { mutableStateOf<BackupContent?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var files by remember { mutableStateOf<List<BackupFile>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun reloadFiles() { scope.launch { files = AutoBackup.list(ctx) } }
+    LaunchedEffect(auto.folderUri) { AutoBackup.refresh(ctx); files = AutoBackup.list(ctx) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.exportBackup(uri)
@@ -266,33 +284,89 @@ fun BackupScreen(vm: AppViewModel, onBack: () -> Unit) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.readBackup(uri) { content, err -> pending = content; error = err }
     }
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            AutoBackup.setFolder(ctx, uri)
+            scope.launch {
+                busy = true
+                val msg = AutoBackup.run(ctx, force = true)
+                files = AutoBackup.list(ctx)
+                busy = false
+                vm.toast(msg)
+            }
+        }
+    }
 
     ScreenScaffold(title = "Backup e restauração", onBack = onBack) { pad ->
         FormColumn(pad) {
             RCard {
-                Text("Seus dados ficam somente neste celular.", style = MaterialTheme.typography.titleSmall)
+                Text("Seus dados ficam salvos neste celular", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Faça backups com frequência e guarde o arquivo em local seguro (pendrive, computador, e-mail para você mesmo). " +
-                        "Nada é enviado para servidores.",
+                    "Cada caminhão, viagem, abastecimento, pedágio, despesa e manutenção é gravado no banco do aparelho no momento em que você toca em Salvar. " +
+                        "As atualizações do app preservam esses dados. Mas, se o app for desinstalado, o Android apaga tudo — por isso use o backup automático numa pasta sua.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "Hoje: ${data.trucks.size} caminhões, ${data.trips.size} viagens, ${data.fuelings.size} abastecimentos, " +
-                        "${data.expenses.size} despesas, ${data.maintenances.size} manutenções.",
+                        "${data.tolls.size} pedágios, ${data.expenses.size} despesas, ${data.maintenances.size} manutenções.",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            PrimaryButton("Gerar arquivo de backup", icon = Icons.Default.CloudUpload, onClick = {
+
+            SectionTitle("Backup automático")
+            RCard {
+                if (auto.folderUri == null) {
+                    Text("Escolha uma pasta (por exemplo Documentos, Download ou um cartão de memória). Ela continua existindo mesmo se o app for desinstalado.",
+                        style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    PrimaryButton("Escolher pasta de backup", icon = Icons.Default.Backup, onClick = { folderLauncher.launch(null) })
+                } else {
+                    KeyValue("Pasta", auto.folderName ?: "pasta escolhida", bold = true)
+                    KeyValue("Último backup", if (auto.lastAt > 0) Formats.date(Math.floorDiv(auto.lastAt, 86_400_000L)) + " às " +
+                        java.time.Instant.ofEpochMilli(auto.lastAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5) else "ainda não feito")
+                    auto.lastMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (auto.lastOk) MaterialTheme.colorScheme.onSurfaceVariant else LocalExtra.current.negative) }
+                    SwitchRow("Backup automático ligado", auto.enabled, { AutoBackup.setEnabled(ctx, it) },
+                        "Após cada alteração (1 min depois), periodicamente e antes de cada atualização. Mantém os 15 últimos dias.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(enabled = !busy, onClick = {
+                            scope.launch { busy = true; vm.toast(AutoBackup.run(ctx, force = true)); files = AutoBackup.list(ctx); busy = false }
+                        }) { Text(if (busy) "Salvando…" else "Fazer backup agora") }
+                        TextButton(onClick = { folderLauncher.launch(null) }) { Text("Trocar pasta") }
+                    }
+                }
+            }
+
+            if (files.isNotEmpty()) {
+                SectionTitle("Backups na pasta", trailing = { TextButton(onClick = { reloadFiles() }) { Text("Atualizar") } })
+                RCard {
+                    files.take(8).forEach { f ->
+                        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                            .clickable { vm.readBackup(f.uri) { content, err -> pending = content; error = err } }
+                            .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.CloudDownload, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(f.name, style = MaterialTheme.typography.bodyMedium)
+                                Text(Formats.decimal(f.size / 1024.0, 0) + " KB · toque para restaurar", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+
+            SectionTitle("Manual")
+            PrimaryButton("Exportar arquivo de backup", icon = Icons.Default.CloudUpload, onClick = {
                 exportLauncher.launch("rota-da-gestao-backup-" + LocalDate.now().toString() + ".json")
             })
             OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 modifier = Modifier.fillMaxWidth().height(54.dp), shape = MaterialTheme.shapes.medium) {
-                Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(8.dp)); Text("Importar e restaurar backup")
+                Icon(Icons.Default.CloudDownload, null); Spacer(Modifier.width(8.dp)); Text("Importar e restaurar um arquivo")
             }
             Text(
-                "Antes de restaurar, o app confere a integridade do arquivo (assinatura SHA-256 e relacionamentos entre os registros). " +
-                    "Se algo estiver errado, nada é alterado.",
+                "Antes de restaurar, o app confere a integridade do arquivo (SHA-256 e relacionamentos entre os registros) e pede sua confirmação. " +
+                    "Os dados atuais ganham uma cópia de segurança antes de serem substituídos. Se algo der errado, nada é alterado.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (error != null) {
@@ -301,15 +375,18 @@ fun BackupScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Text(error ?: "", style = MaterialTheme.typography.bodySmall)
                 }
             }
+            Spacer(Modifier.height(24.dp))
         }
     }
 
     val p = pending
     if (p != null) {
+        val hasData = data.trucks.isNotEmpty() || !data.isEmpty
         ConfirmDialog(
             title = "Restaurar backup?",
             text = "Arquivo válido de " + (if (p.createdAt > 0) Formats.date(Math.floorDiv(p.createdAt, 86_400_000L)) else "data desconhecida") +
-                ".\n\nContém: " + p.summary + ".\n\nOs dados atuais deste celular serão SUBSTITUÍDOS por este backup.",
+                ".\n\nContém: " + p.summary + "." +
+                (if (hasData) "\n\nOs dados atuais deste celular serão SUBSTITUÍDOS (uma cópia de segurança deles será guardada antes)." else ""),
             confirm = "Restaurar",
             onConfirm = { vm.restoreBackup(p); pending = null },
             onDismiss = { pending = null }
@@ -330,7 +407,8 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 "Cálculo de rota" to "Ao tocar em \"Calcular rota\", o app envia somente as coordenadas das cidades de origem e destino ao serviço público de rotas OSRM (router.project-osrm.org) para obter a distância pela estrada. Nenhum valor financeiro, nome ou dado do caminhão é enviado. O resultado fica salvo no aparelho. Todo o resto do app funciona sem internet.",
                 "Localização (GPS)" to "A localização só é usada quando você escolhe medir a distância de uma viagem pelo GPS. Enquanto mede, o app mostra uma notificação fixa. A distância é calculada no aparelho e nenhuma posição é enviada para fora dele.",
                 "Notificações" to "Usadas apenas para o fechamento mensal (todo dia 1º) e para indicar que o GPS está medindo. Você pode desativá-las em Ajustes.",
-                "Backup e PDF" to "Os arquivos de backup e os relatórios em PDF são gerados no aparelho. Eles só saem do celular quando você mesmo escolhe compartilhar ou salvar em outro local.",
+                "Backup e PDF" to "Os arquivos de backup e os relatórios em PDF são gerados no aparelho. O backup automático grava apenas na pasta que você escolher. Nada sai do celular sem que você escolha.",
+                "Atualizações" to "O app consulta o GitHub (repositório oficial do Rota da Gestão) para saber se há versão nova. Nessa consulta nenhum dado seu é enviado. O APK baixado só é instalado depois de conferido e com a sua confirmação no instalador do Android.",
                 "Exclusão" to "Você pode excluir qualquer registro a qualquer momento. Ao desinstalar o aplicativo, todos os dados salvos nele são apagados do aparelho — faça um backup antes.",
                 "Contato" to "Dúvidas sobre privacidade podem ser enviadas ao desenvolvedor pelo canal informado na página do aplicativo na Google Play."
             )

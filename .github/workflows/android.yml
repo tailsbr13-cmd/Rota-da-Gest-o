@@ -55,6 +55,9 @@ jobs:
           mkdir -p saida
           cp app/build/outputs/apk/debug/app-debug.apk "saida/RotaDaGestao-build${{ github.run_number }}.apk"
 
+      - name: Gerar update.json (atualizador do app)
+        run: python3 scripts/make_update_json.py "saida/RotaDaGestao-build${{ github.run_number }}.apk" ${{ github.run_number }}
+
       - name: Gerar AAB de produção (somente se a chave da Play Store estiver configurada)
         if: env.HAS_KEYSTORE == 'true'
         env:
@@ -80,9 +83,8 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: Rota da Gestão — build ${{ github.run_number }}
-          body: |
-            APK pronto para instalar no Android (8.0 ou superior).
-            Baixe o arquivo **.apk** abaixo pelo celular e toque nele para instalar.
-            Atualizações instalam por cima da versão anterior, sem perder os dados.
-          files: saida/*.apk
+          body_path: RELEASE_NOTES.md
+          files: |
+            saida/*.apk
+            saida/update.json
           make_latest: true
