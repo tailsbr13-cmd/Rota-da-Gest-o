@@ -39,7 +39,7 @@ jobs:
       - name: Renomear APK
         run: |
           mkdir -p saida
-          cp app/build/outputs/apk/debug/app-debug.apk "saida/RotaDaGestao-v1.0.0-build${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "saida/RotaDaGestao-build${{ github.run_number }}.apk"
 
       - name: Gerar AAB de produção (somente se a chave da Play Store estiver configurada)
         if: env.HAS_KEYSTORE == 'true'

@@ -53,8 +53,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.rotadagestao.data.AppData
+import br.com.rotadagestao.data.CityDatabase
 import br.com.rotadagestao.data.FuelingEntity
 import br.com.rotadagestao.data.TripEntity
+import br.com.rotadagestao.domain.CitySearch
 import br.com.rotadagestao.domain.FinanceCalculator
 import br.com.rotadagestao.domain.Formats
 import br.com.rotadagestao.domain.FuelCalculator
@@ -64,6 +66,7 @@ import br.com.rotadagestao.domain.PaymentStatus
 import br.com.rotadagestao.ui.AppViewModel
 import br.com.rotadagestao.ui.components.Badge
 import br.com.rotadagestao.ui.components.ChoiceChips
+import br.com.rotadagestao.ui.components.CityField
 import br.com.rotadagestao.ui.components.DateField
 import br.com.rotadagestao.ui.components.DeleteAction
 import br.com.rotadagestao.ui.components.Dropdown
@@ -276,8 +279,20 @@ fun TripFormScreen(vm: AppViewModel, id: Long, returnOf: Long, onBack: () -> Uni
     var truckId by remember { mutableStateOf(existing?.truckId ?: returnBase?.truckId ?: settings.lastTruckId?.takeIf { l -> data.trucks.any { it.id == l } } ?: data.trucks.firstOrNull()?.id) }
     var departure by remember { mutableStateOf<Long?>(existing?.departureDay ?: returnBase?.arrivalDay ?: today) }
     var arrival by remember { mutableStateOf(existing?.arrivalDay) }
-    var origin by remember { mutableStateOf(existing?.origin ?: returnBase?.destination ?: "") }
-    var destination by remember { mutableStateOf(existing?.destination ?: returnBase?.origin ?: "") }
+    // Cidades: texto exibido + cidade escolhida da base IBGE (nome, UF e código)
+    var originText by remember { mutableStateOf(existing?.originLabel ?: returnBase?.destinationLabel ?: "") }
+    var destinationText by remember { mutableStateOf(existing?.destinationLabel ?: returnBase?.originLabel ?: "") }
+    var originCity by remember { mutableStateOf(CityDatabase.byIbge(existing?.originIbge ?: returnBase?.destinationIbge)) }
+    var destinationCity by remember { mutableStateOf(CityDatabase.byIbge(existing?.destinationIbge ?: returnBase?.originIbge)) }
+    val cities by CityDatabase.cities.collectAsStateWithLifecycle()
+    LaunchedEffect(cities) {
+        // Se a base terminou de carregar depois de abrir a tela, reconhece as cidades já gravadas.
+        if (originCity == null) originCity = CityDatabase.byIbge(existing?.originIbge ?: returnBase?.destinationIbge)
+        if (destinationCity == null) destinationCity = CityDatabase.byIbge(existing?.destinationIbge ?: returnBase?.originIbge)
+    }
+    val cityUsage = remember(data.trips) {
+        (data.trips.mapNotNull { it.originIbge } + data.trips.mapNotNull { it.destinationIbge }).groupingBy { it }.eachCount()
+    }
     var loaded by remember { mutableStateOf(existing?.loaded ?: true) }
     var kmMode by remember { mutableStateOf(existing?.kmMode ?: KmMode.MANUAL) }
     var kmText by remember { mutableStateOf(existing?.km?.takeIf { it > 0 }?.let { Formats.decimal(it) } ?: returnBase?.km?.takeIf { it > 0 }?.let { Formats.decimal(it) } ?: "") }
@@ -340,8 +355,8 @@ fun TripFormScreen(vm: AppViewModel, id: Long, returnOf: Long, onBack: () -> Uni
                 DateField("Saída", departure, { departure = it }, Modifier.weight(1f))
                 DateField("Chegada", arrival, { arrival = it }, Modifier.weight(1f), allowClear = true, error = errArrival)
             }
-            Field("Origem (cidade)", origin, { origin = it })
-            Field("Destino (cidade)", destination, { destination = it })
+            CityField("Origem (cidade)", originText, originCity, { originText = it }, { originCity = it }, usage = cityUsage)
+            CityField("Destino (cidade)", destinationText, destinationCity, { destinationText = it }, { destinationCity = it }, usage = cityUsage)
             ChoiceChips(listOf(true, false), loaded, { if (it) "Carregado" else "Vazio" }, { loaded = it })
 
             SectionTitle("Quilometragem")
@@ -406,9 +421,14 @@ fun TripFormScreen(vm: AppViewModel, id: Long, returnOf: Long, onBack: () -> Uni
                     PaymentStatus.PARTIAL -> receivedCents ?: 0L
                     PaymentStatus.PENDING -> 0L
                 }
+                // Cidade escolhida na lista, ou reconhecida pelo texto digitado (quando não há ambiguidade).
+                val oCity = originCity?.takeIf { it.label == originText } ?: CitySearch.resolve(cities, originText)
+                val dCity = destinationCity?.takeIf { it.label == destinationText } ?: CitySearch.resolve(cities, destinationText)
                 val entity = TripEntity(
                     id = existing?.id ?: 0L, truckId = tId, departureDay = dep, arrivalDay = arrival,
-                    origin = origin.trim(), destination = destination.trim(), loaded = loaded, kmMode = kmMode,
+                    origin = oCity?.name ?: originText.trim(), originUf = oCity?.uf, originIbge = oCity?.ibge,
+                    destination = dCity?.name ?: destinationText.trim(), destinationUf = dCity?.uf, destinationIbge = dCity?.ibge,
+                    loaded = loaded, kmMode = kmMode,
                     odoStart = if (kmMode == KmMode.ODOMETER) Formats.parseDecimal(odoStart) else null,
                     odoEnd = if (kmMode == KmMode.ODOMETER) Formats.parseDecimal(odoEnd) else null,
                     gpsKm = if (kmMode == KmMode.GPS) gpsKm else null,

@@ -11,6 +11,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -199,7 +201,7 @@ interface ClosingDao {
         TruckEntity::class, TripEntity::class, FuelingEntity::class, ExpenseEntity::class,
         MaintenanceEntity::class, RecurringExpenseEntity::class, MonthlyClosingEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -214,7 +216,19 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         const val NAME = "rota_da_gestao.db"
 
+        /** v1 -> v2: UF e código IBGE de origem/destino. Mantém todos os dados existentes. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trips ADD COLUMN originUf TEXT")
+                db.execSQL("ALTER TABLE trips ADD COLUMN originIbge INTEGER")
+                db.execSQL("ALTER TABLE trips ADD COLUMN destinationUf TEXT")
+                db.execSQL("ALTER TABLE trips ADD COLUMN destinationIbge INTEGER")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME).build()
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

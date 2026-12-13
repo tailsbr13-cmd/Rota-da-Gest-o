@@ -47,6 +47,11 @@ data class TripEntity(
     val arrivalDay: Long? = null,
     val origin: String = "",
     val destination: String = "",
+    /** UF e código IBGE da cidade escolhida na lista (null quando digitada livremente). */
+    val originUf: String? = null,
+    val originIbge: Int? = null,
+    val destinationUf: String? = null,
+    val destinationIbge: Int? = null,
     val loaded: Boolean = true,
     val kmMode: KmMode = KmMode.MANUAL,
     val odoStart: Double? = null,
@@ -61,9 +66,14 @@ data class TripEntity(
     val notes: String = "",
     val updatedAt: Long = System.currentTimeMillis()
 ) {
-    val route: String get() = listOf(origin, destination).filter { it.isNotBlank() }.joinToString(" → ").ifBlank { "Viagem sem rota" }
+    val originLabel: String get() = cityLabel(origin, originUf)
+    val destinationLabel: String get() = cityLabel(destination, destinationUf)
+    val route: String get() = listOf(originLabel, destinationLabel).filter { it.isNotBlank() }.joinToString(" → ").ifBlank { "Viagem sem rota" }
     fun toRec() = TripRec(id, truckId, departureDay, km, freightCents, receivedCents, receivedDay, status, loaded)
 }
+
+/** "Ribeirão Preto" + "SP" -> "Ribeirão Preto - SP" */
+fun cityLabel(name: String, uf: String?): String = if (name.isBlank() || uf.isNullOrBlank()) name else "$name - $uf"
 
 @Entity(
     tableName = "fuelings",

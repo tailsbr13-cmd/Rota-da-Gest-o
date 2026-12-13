@@ -9,7 +9,7 @@ O repositório já tem um "robô" (GitHub Actions) que **compila o app sozinho**
 1. Entre em **github.com/tailsbr13-cmd/Rota-da-Gest-o**.
 2. Na coluna da direita, clique em **Releases** (ou acesse `.../Rota-da-Gest-o/releases`).
 3. Abra a versão mais recente (**Rota da Gestão — build N**).
-4. Em **Assets**, toque em **`RotaDaGestao-v1.0.0-buildN.apk`** para baixar.
+4. Em **Assets**, toque em **`RotaDaGestao-buildN.apk`** para baixar.
 5. No celular, abra o arquivo. Se aparecer *"instalação bloqueada"*, toque em **Configurações → Permitir desta fonte** e volte.
 6. Toque em **Instalar**. Pronto.
 

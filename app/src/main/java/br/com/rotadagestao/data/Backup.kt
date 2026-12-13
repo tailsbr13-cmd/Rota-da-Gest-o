@@ -51,6 +51,8 @@ object Backup {
         p.put("trips", JSONArray(d.trips.map {
             JSONObject().put("id", it.id).put("truckId", it.truckId).put("departureDay", it.departureDay)
                 .putN("arrivalDay", it.arrivalDay).put("origin", it.origin).put("destination", it.destination)
+                .putN("originUf", it.originUf).putN("originIbge", it.originIbge)
+                .putN("destinationUf", it.destinationUf).putN("destinationIbge", it.destinationIbge)
                 .put("loaded", it.loaded).put("kmMode", it.kmMode.name).putN("odoStart", it.odoStart)
                 .putN("odoEnd", it.odoEnd).putN("gpsKm", it.gpsKm).put("km", it.km).put("freightCents", it.freightCents)
                 .put("status", it.status.name).put("receivedCents", it.receivedCents).putN("receivedDay", it.receivedDay)
@@ -119,11 +121,18 @@ object Backup {
                     it.str("plate"), it.doubleOrNull("currentKm"), it.getLong("createdDay"), it.str("notes"))
             }
             val trips = p.getJSONArray("trips").mapObj {
-                TripEntity(it.getLong("id"), it.getLong("truckId"), it.getLong("departureDay"), it.longOrNull("arrivalDay"),
-                    it.str("origin"), it.str("destination"), it.getBoolean("loaded"), enumOf<KmMode>(it.getString("kmMode")),
-                    it.doubleOrNull("odoStart"), it.doubleOrNull("odoEnd"), it.doubleOrNull("gpsKm"), it.getDouble("km"),
-                    it.getLong("freightCents"), enumOf<PaymentStatus>(it.getString("status")), it.getLong("receivedCents"),
-                    it.longOrNull("receivedDay"), it.longOrNull("linkedTripId"), it.str("notes"), it.getLong("updatedAt"))
+                TripEntity(
+                    id = it.getLong("id"), truckId = it.getLong("truckId"), departureDay = it.getLong("departureDay"),
+                    arrivalDay = it.longOrNull("arrivalDay"), origin = it.str("origin"), destination = it.str("destination"),
+                    originUf = it.strOrNull("originUf"), originIbge = it.intOrNull("originIbge"),
+                    destinationUf = it.strOrNull("destinationUf"), destinationIbge = it.intOrNull("destinationIbge"),
+                    loaded = it.getBoolean("loaded"), kmMode = enumOf<KmMode>(it.getString("kmMode")),
+                    odoStart = it.doubleOrNull("odoStart"), odoEnd = it.doubleOrNull("odoEnd"), gpsKm = it.doubleOrNull("gpsKm"),
+                    km = it.getDouble("km"), freightCents = it.getLong("freightCents"),
+                    status = enumOf<PaymentStatus>(it.getString("status")), receivedCents = it.getLong("receivedCents"),
+                    receivedDay = it.longOrNull("receivedDay"), linkedTripId = it.longOrNull("linkedTripId"),
+                    notes = it.str("notes"), updatedAt = it.getLong("updatedAt")
+                )
             }
             val fuelings = p.getJSONArray("fuelings").mapObj {
                 FuelingEntity(it.getLong("id"), it.getLong("truckId"), it.longOrNull("tripId"), it.getLong("day"), it.str("station"),

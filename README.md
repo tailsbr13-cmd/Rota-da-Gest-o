@@ -9,7 +9,7 @@ Aplicativo Android de gestão para caminhoneiros autônomos e pequenas frotas. E
 ## Como baixar o APK
 
 1. Abra a aba **Releases** deste repositório (à direita na página inicial do GitHub, ou em `/releases`).
-2. Na versão mais recente, toque no arquivo **`RotaDaGestao-v1.0.0-buildN.apk`**.
+2. Na versão mais recente, toque no arquivo **`RotaDaGestao-buildN.apk`**.
 3. No celular, abra o arquivo baixado e permita "instalar apps desta fonte" quando o Android pedir.
 
 Cada envio de código para a branch `main` gera um APK novo sozinho. Veja [PASSO-A-PASSO-APK.md](PASSO-A-PASSO-APK.md).
@@ -20,6 +20,7 @@ Cada envio de código para a branch `main` gera um APK novo sozinho. Veja [PASSO
 |---|---|
 | **Início** | Resultado operacional, receita bruta, recebido, pendente, combustível (com média km/L), manutenção, pedágios, outras despesas, km e nº de viagens. Gráficos de receitas x despesas, evolução de 6 meses, distribuição das despesas e comparação entre caminhões. Filtros: mês atual, mês anterior, ano, período personalizado, caminhão ou frota inteira. |
 | **Viagens** | Cadastro rápido de trecho (carregado ou vazio), km **manual**, por **hodômetro** ou por **GPS** (estimativa separada, revisada antes de salvar), valor por km, situação do frete (pendente, recebido ou parcial), ida e volta cadastradas separadamente e ligadas como uma operação. |
+| **Cidades (autocomplete)** | Origem e destino com sugestões a partir de 2 letras: 5.571 municípios do IBGE de todas as UFs, embutidos no app e **sem internet**. A busca ignora acentos e maiúsculas, mostra "Cidade - UF" e coloca primeiro as cidades que você já usou e depois as mais populosas. Um toque escolhe a cidade, que é gravada com nome, UF e código IBGE (inclui latitude e longitude para futuros cálculos de rota). |
 | **Abastecimentos** | Avulsos ou dentro da viagem, sem contar duas vezes. Preço/litro ou total calculado automaticamente. Média km/L pelo método **tanque cheio a tanque cheio**. Sem dados suficientes, nenhuma média é mostrada. |
 | **Despesas** | 15 categorias, ligadas a caminhão e/ou viagem ou independentes, forma de pagamento e despesas **pessoais separadas** do custo do caminhão. |
 | **Manutenção** | Tipo, serviço, oficina, valor, km e próxima manutenção (data ou km), com alerta visual quando vence. |
@@ -47,11 +48,13 @@ O exemplo do briefing está nos testes: fretes de R$ 18.500 menos R$ 3.500 de co
 - **GPS** em serviço de primeiro plano (`foregroundServiceType=location`), com filtro de precisão e de saltos impossíveis.
 - **Gráficos e PDF** desenhados pelo próprio app (Canvas e `PdfDocument`), sem bibliotecas externas e sem internet.
 - **Camadas:** `domain/` (regras e cálculos puros, testáveis), `data/` (Room, repositório, backup), `ui/` (telas), `work/` (notificações, GPS), `util/` (PDF).
+- **Municípios:** `app/src/main/assets/municipios.csv`, a partir de [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros) (MIT), com estimativas de população do IBGE via [rfsaldanha/brpop](https://github.com/rfsaldanha/brpop) (MIT), usadas para ordenar as sugestões.
+- **Banco v2:** a migração 1→2 adiciona UF e código IBGE às viagens sem apagar nada.
 - minSdk 26 (Android 8.0), targetSdk 35.
 
 ## Testes
 
-`app/src/test/.../domain` tem 20 testes dos cálculos: resultado operacional, pendentes x recebidos, recebimento em outro mês, caminhões separados, despesa pessoal, ida/volta vazia e carregada, valor por km, divisão por zero, hodômetro, abastecimento sem duplicar, média km/L (tanque cheio, parcial no meio, dados insuficientes, por caminhão e por período), formatação e leitura de R$, datas e recorrências (sem duplicar, último dia do mês, pausadas). Eles rodam automaticamente no GitHub antes de gerar o APK.
+`app/src/test/.../domain` tem 28 testes: cálculos: resultado operacional, pendentes x recebidos, recebimento em outro mês, caminhões separados, despesa pessoal, ida/volta vazia e carregada, valor por km, divisão por zero, hodômetro, abastecimento sem duplicar, média km/L (tanque cheio, parcial no meio, dados insuficientes, por caminhão e por período), formatação e leitura de R$, datas, recorrências (sem duplicar, último dia do mês, pausadas) e busca de cidades (base completa, acentos, mínimo de 2 letras, filtro por UF, cidades já usadas primeiro). Eles rodam automaticamente no GitHub antes de gerar o APK.
 
 ```
 ./gradlew testDebugUnitTest assembleDebug
