@@ -196,12 +196,30 @@ interface ClosingDao {
     suspend fun clear()
 }
 
+@Dao
+interface TollDao {
+    @Query("SELECT * FROM tolls ORDER BY tripId, position")
+    fun observe(): Flow<List<TollEntity>>
+
+    @Query("SELECT * FROM tolls")
+    suspend fun all(): List<TollEntity>
+
+    @Query("DELETE FROM tolls WHERE tripId = :tripId")
+    suspend fun deleteForTrip(tripId: Long)
+
+    @Insert
+    suspend fun insertAll(list: List<TollEntity>)
+
+    @Query("DELETE FROM tolls")
+    suspend fun clear()
+}
+
 @Database(
     entities = [
         TruckEntity::class, TripEntity::class, FuelingEntity::class, ExpenseEntity::class,
-        MaintenanceEntity::class, RecurringExpenseEntity::class, MonthlyClosingEntity::class
+        MaintenanceEntity::class, RecurringExpenseEntity::class, MonthlyClosingEntity::class, TollEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -212,23 +230,24 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun maintenances(): MaintenanceDao
     abstract fun recurring(): RecurringDao
     abstract fun closings(): ClosingDao
+    abstract fun tolls(): TollDao
 
     companion object {
         const val NAME = "rota_da_gestao.db"
 
         /** v1 -> v2: UF e código IBGE de origem/destino. Mantém todos os dados existentes. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE trips ADD COLUMN originUf TEXT")
-                db.execSQL("ALTER TABLE trips ADD COLUMN originIbge INTEGER")
-                db.execSQL("ALTER TABLE trips ADD COLUMN destinationUf TEXT")
-                db.execSQL("ALTER TABLE trips ADD COLUMN destinationIbge INTEGER")
-            }
+            override fun migrate(db: SupportSQLiteDatabase) = MigrationSql.V1_TO_V2.forEach { db.execSQL(it) }
+        }
+
+        /** v2 -> v3: tabela de pedágios individuais. Mantém todos os dados existentes. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) = MigrationSql.V2_TO_V3.forEach { db.execSQL(it) }
         }
 
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

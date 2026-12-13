@@ -15,7 +15,7 @@ enum class PaymentStatus(val label: String) {
 enum class KmMode(val label: String) {
     MANUAL("Manual"),
     ODOMETER("Hodômetro"),
-    GPS("GPS")
+    GPS("GPS / rota")
 }
 
 /** Agrupamento usado nos relatórios. */
@@ -95,6 +95,15 @@ data class MaintRec(
     val amountCents: Long
 )
 
+/** Pedágio individual de uma viagem. [day] = data de saída da viagem. */
+data class TollRec(
+    val id: Long,
+    val tripId: Long,
+    val truckId: Long,
+    val day: Long,
+    val amountCents: Long
+)
+
 data class RecurringRec(
     val id: Long,
     val dayOfMonth: Int,
@@ -108,5 +117,6 @@ data class Ledger(
     val trips: List<TripRec> = emptyList(),
     val fuels: List<FuelRec> = emptyList(),
     val expenses: List<ExpenseRec> = emptyList(),
-    val maintenances: List<MaintRec> = emptyList()
+    val maintenances: List<MaintRec> = emptyList(),
+    val tolls: List<TollRec> = emptyList()
 )

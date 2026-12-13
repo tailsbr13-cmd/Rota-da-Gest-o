@@ -59,7 +59,8 @@ data class TripResult(
     val receivedCents: Long,
     val costsCents: Long,
     val fuelCents: Long,
-    val km: Double
+    val km: Double,
+    val tollCents: Long = 0
 ) {
     val resultCents: Long get() = freightCents - costsCents
     val perKmCents: Long? get() = if (km > 0.0) Math.round(freightCents / km) else null
@@ -93,7 +94,8 @@ object FinanceCalculator {
 
         val fuels = ledger.fuels.filter { matches(it.truckId) && it.day in range }
         var fuel = fuels.sumOf { it.totalCents }
-        var toll = 0L
+        // Pedágios lançados dentro da viagem (registros individuais) entram uma única vez, aqui.
+        var toll = ledger.tolls.filter { matches(it.truckId) && it.day in range }.sumOf { it.amountCents }
         var maint = ledger.maintenances.filter { matches(it.truckId) && it.day in range }.sumOf { it.amountCents }
         var otherDirect = 0L
         var otherOper = 0L
@@ -143,12 +145,14 @@ object FinanceCalculator {
     fun tripResult(trip: TripRec, ledger: Ledger): TripResult {
         val fuel = ledger.fuels.filter { it.tripId == trip.id }.sumOf { it.totalCents }
         val exp = ledger.expenses.filter { it.tripId == trip.id && !it.personal }.sumOf { it.amountCents }
+        val tolls = ledger.tolls.filter { it.tripId == trip.id }.sumOf { it.amountCents }
         return TripResult(
             freightCents = trip.freightCents,
             receivedCents = receivedOf(trip),
-            costsCents = fuel + exp,
+            costsCents = fuel + exp + tolls,
             fuelCents = fuel,
-            km = trip.km
+            km = trip.km,
+            tollCents = tolls
         )
     }
 

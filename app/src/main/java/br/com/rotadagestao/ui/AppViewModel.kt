@@ -81,7 +81,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveTruck(t: TruckEntity, onDone: (Long) -> Unit = {}) = io(onDone) { repo.saveTruck(t).also { settingsStore.setLastTruck(it) } }
     fun deleteTruck(t: TruckEntity) = io { repo.deleteTruck(t); 0L }
 
-    fun saveTrip(t: TripEntity, onDone: (Long) -> Unit = {}) = io(onDone) { settingsStore.setLastTruck(t.truckId); repo.saveTrip(t) }
+    /** [tolls] = valores dos pedágios em centavos (null = não mexer nos pedágios já gravados). */
+    fun saveTrip(t: TripEntity, tolls: List<Long>? = null, onDone: (Long) -> Unit = {}) =
+        io(onDone) { settingsStore.setLastTruck(t.truckId); repo.saveTrip(t, tolls) }
     fun deleteTrip(t: TripEntity) = io { repo.deleteTrip(t); 0L }
 
     fun saveFueling(f: FuelingEntity, onDone: (Long) -> Unit = {}) = io(onDone) { repo.saveFueling(f) }

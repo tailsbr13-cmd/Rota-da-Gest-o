@@ -14,7 +14,7 @@ data class BackupContent(val data: AppData, val settings: Map<String, Any?>, val
     val summary: String
         get() = "${data.trucks.size} caminhões, ${data.trips.size} viagens, ${data.fuelings.size} abastecimentos, " +
             "${data.expenses.size} despesas, ${data.maintenances.size} manutenções, ${data.recurring.size} recorrências, " +
-            "${data.closings.size} fechamentos"
+            "${data.closings.size} fechamentos, ${data.tolls.size} pedágios"
 }
 
 /**
@@ -90,6 +90,10 @@ object Backup {
                 .put("resultCents", it.resultCents).put("notified", it.notified).put("modifiedAfter", it.modifiedAfter)
                 .putN("modifiedAt", it.modifiedAt)
         }))
+        p.put("tolls", JSONArray(d.tolls.map {
+            JSONObject().put("id", it.id).put("tripId", it.tripId).put("truckId", it.truckId)
+                .put("position", it.position).put("amountCents", it.amountCents)
+        }))
         val s = JSONObject()
         settings.forEach { (k, v) -> s.putN(k, v) }
         p.put("settings", s)
@@ -160,10 +164,14 @@ object Backup {
                     it.getLong("maintenanceCents"), it.getLong("otherCents"), it.getDouble("km"), it.getInt("tripCount"),
                     it.getLong("resultCents"), it.getBoolean("notified"), it.getBoolean("modifiedAfter"), it.longOrNull("modifiedAt"))
             }
+            // Backups antigos (antes dos pedágios) não têm esta lista.
+            val tolls = p.optJSONArray("tolls")?.mapObj {
+                TollEntity(it.getLong("id"), it.getLong("tripId"), it.getLong("truckId"), it.getInt("position"), it.getLong("amountCents"))
+            } ?: emptyList()
             val settings = mutableMapOf<String, Any?>()
             p.optJSONObject("settings")?.let { s -> s.keys().forEach { k -> settings[k] = if (s.isNull(k)) null else s.get(k) } }
 
-            val data = AppData(trucks, trips, fuelings, expenses, maints, recurring, closings, loaded = true)
+            val data = AppData(trucks, trips, fuelings, expenses, maints, recurring, closings, tolls = tolls, loaded = true)
             validateIntegrity(data)
             return BackupContent(data, settings, root.optLong("createdAt"))
         } catch (e: BackupException) {
@@ -200,6 +208,11 @@ object Backup {
         }
         d.recurring.forEach {
             if (it.truckId != null && it.truckId !in truckIds) fail("recorrência ${it.id} sem caminhão")
+        }
+        d.tolls.forEach {
+            if (it.tripId !in tripIds) fail("pedágio ${it.id} aponta para viagem inexistente")
+            if (it.truckId !in truckIds) fail("pedágio ${it.id} sem caminhão")
+            if (it.amountCents < 0) fail("pedágio ${it.id} com valor negativo")
         }
         val keys = d.expenses.filter { it.recurringId != null }.map { "${it.recurringId}|${it.recurringPeriod}" }
         if (keys.size != keys.toSet().size) fail("lançamentos recorrentes duplicados")

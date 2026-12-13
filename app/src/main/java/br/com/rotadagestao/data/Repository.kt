@@ -22,19 +22,29 @@ data class AppData(
     val maintenances: List<MaintenanceEntity> = emptyList(),
     val recurring: List<RecurringExpenseEntity> = emptyList(),
     val closings: List<MonthlyClosingEntity> = emptyList(),
+    val tolls: List<TollEntity> = emptyList(),
     val loaded: Boolean = false
 ) {
-    val ledger: Ledger by lazy {
-        Ledger(
-            trips = trips.map { it.toRec() },
-            fuels = fuelings.map { it.toRec() },
-            expenses = expenses.map { it.toRec() },
-            maintenances = maintenances.map { it.toRec() }
-        )
-    }
+    val ledger: Ledger by lazy { buildLedger(trips, fuelings, expenses, maintenances, tolls) }
+    fun tollsOf(tripId: Long): List<TollEntity> = tolls.filter { it.tripId == tripId }.sortedBy { it.position }
     fun truck(id: Long?): TruckEntity? = trucks.firstOrNull { it.id == id }
     fun trip(id: Long?): TripEntity? = trips.firstOrNull { it.id == id }
     val isEmpty: Boolean get() = trips.isEmpty() && fuelings.isEmpty() && expenses.isEmpty() && maintenances.isEmpty()
+}
+
+/** Converte as entidades do banco nos registros usados pelos cálculos. Pedágio usa a data de saída da viagem. */
+fun buildLedger(
+    trips: List<TripEntity>, fuelings: List<FuelingEntity>, expenses: List<ExpenseEntity>,
+    maintenances: List<MaintenanceEntity>, tolls: List<TollEntity>
+): Ledger {
+    val tripDay = trips.associate { it.id to it.departureDay }
+    return Ledger(
+        trips = trips.map { it.toRec() },
+        fuels = fuelings.map { it.toRec() },
+        expenses = expenses.map { it.toRec() },
+        maintenances = maintenances.map { it.toRec() },
+        tolls = tolls.mapNotNull { t -> tripDay[t.tripId]?.let { day -> t.toRec(day) } }
+    )
 }
 
 class Repository(private val db: AppDatabase) {
@@ -46,8 +56,8 @@ class Repository(private val db: AppDatabase) {
         AppData(trucks, trips, fuels, expenses, maints, loaded = true)
     }
 
-    val data: Flow<AppData> = combine(core, db.recurring().observe(), db.closings().observe()) { d, rec, closings ->
-        d.copy(recurring = rec, closings = closings)
+    val data: Flow<AppData> = combine(core, db.recurring().observe(), db.closings().observe(), db.tolls().observe()) { d, rec, closings, tolls ->
+        d.copy(recurring = rec, closings = closings, tolls = tolls)
     }
 
     /** Se o registro pertence a um mês já fechado, marca o fechamento como "alterado depois". */
@@ -70,7 +80,11 @@ class Repository(private val db: AppDatabase) {
     suspend fun deleteTruck(e: TruckEntity) = db.trucks().delete(e)
 
     // ---------- Viagens ----------
-    suspend fun saveTrip(e: TripEntity): Long = db.withTransaction {
+    /**
+     * Salva a viagem e, se [tolls] não for null, substitui os pedágios dela pelos valores informados
+     * (em centavos, na ordem). Tudo numa única transação.
+     */
+    suspend fun saveTrip(e: TripEntity, tolls: List<Long>? = null): Long = db.withTransaction {
         val now = e.copy(updatedAt = System.currentTimeMillis())
         val id: Long
         if (e.id == 0L) {
@@ -93,6 +107,15 @@ class Repository(private val db: AppDatabase) {
                 if (otherLink != null && otherLink != id) db.trips().setLink(otherLink, null)
                 db.trips().setLink(other.id, id)
             }
+        }
+        // Pedágios: um registro por pedágio, sempre com o caminhão atual da viagem.
+        val existingTolls = db.tolls().all().filter { it.tripId == id }
+        if (tolls != null) {
+            db.tolls().deleteForTrip(id)
+            db.tolls().insertAll(tolls.mapIndexed { i, cents -> TollEntity(tripId = id, truckId = e.truckId, position = i + 1, amountCents = cents) })
+        } else if (existingTolls.any { it.truckId != e.truckId }) {
+            db.tolls().deleteForTrip(id)
+            db.tolls().insertAll(existingTolls.map { it.copy(id = 0, truckId = e.truckId) })
         }
         touch(e.departureDay, e.receivedDay)
         id
@@ -182,12 +205,7 @@ class Repository(private val db: AppDatabase) {
         val key = yearMonthKey(prev)
         var closing = db.closings().get(key)
         if (closing == null) {
-            val ledger = Ledger(
-                trips = db.trips().all().map { it.toRec() },
-                fuels = db.fuelings().all().map { it.toRec() },
-                expenses = db.expenses().all().map { it.toRec() },
-                maintenances = db.maintenances().all().map { it.toRec() }
-            )
+            val ledger = buildLedger(db.trips().all(), db.fuelings().all(), db.expenses().all(), db.maintenances().all(), db.tolls().all())
             if (ledger.trips.isEmpty() && ledger.fuels.isEmpty() && ledger.expenses.isEmpty() && ledger.maintenances.isEmpty()) return null
             val s = FinanceCalculator.summarize(ledger, DayRange.of(prev), null)
             db.closings().insertIgnore(
@@ -209,12 +227,12 @@ class Repository(private val db: AppDatabase) {
     suspend fun snapshot(): AppData = AppData(
         trucks = db.trucks().all(), trips = db.trips().all(), fuelings = db.fuelings().all(),
         expenses = db.expenses().all(), maintenances = db.maintenances().all(),
-        recurring = db.recurring().all(), closings = db.closings().all(), loaded = true
+        recurring = db.recurring().all(), closings = db.closings().all(), tolls = db.tolls().all(), loaded = true
     )
 
     /** Substitui todos os dados numa única transação: ou restaura tudo, ou nada muda. */
     suspend fun replaceAll(d: AppData) = db.withTransaction {
-        db.closings().clear(); db.recurring().clear(); db.maintenances().clear()
+        db.tolls().clear(); db.closings().clear(); db.recurring().clear(); db.maintenances().clear()
         db.expenses().clear(); db.fuelings().clear(); db.trips().clear(); db.trucks().clear()
         db.trucks().insertAll(d.trucks)
         db.trips().insertAll(d.trips)
@@ -223,6 +241,7 @@ class Repository(private val db: AppDatabase) {
         db.maintenances().insertAll(d.maintenances)
         db.recurring().insertAll(d.recurring)
         db.closings().insertAll(d.closings)
+        db.tolls().insertAll(d.tolls)
     }
 
     companion object {

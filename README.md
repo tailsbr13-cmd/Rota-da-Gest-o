@@ -2,7 +2,7 @@
 
 **Sua estrada, suas conquistas.**
 
-Aplicativo Android de gestão para caminhoneiros autônomos e pequenas frotas. Ele mostra quanto você recebeu, quanto gastou e quanto realmente sobrou em cada mês. Funciona **100% offline**.
+Aplicativo Android de gestão para caminhoneiros autônomos e pequenas frotas. Ele mostra quanto você recebeu, quanto gastou e quanto realmente sobrou em cada mês. Funciona **offline**: só o cálculo opcional de rota pela estrada usa internet.
 
 ![Ícones](docs/visao-geral-icones.png)
 
@@ -20,6 +20,8 @@ Cada envio de código para a branch `main` gera um APK novo sozinho. Veja [PASSO
 |---|---|
 | **Início** | Resultado operacional, receita bruta, recebido, pendente, combustível (com média km/L), manutenção, pedágios, outras despesas, km e nº de viagens. Gráficos de receitas x despesas, evolução de 6 meses, distribuição das despesas e comparação entre caminhões. Filtros: mês atual, mês anterior, ano, período personalizado, caminhão ou frota inteira. |
 | **Viagens** | Cadastro rápido de trecho (carregado ou vazio), km **manual**, por **hodômetro** ou por **GPS** (estimativa separada, revisada antes de salvar), valor por km, situação do frete (pendente, recebido ou parcial), ida e volta cadastradas separadamente e ligadas como uma operação. |
+| **Pedágios** | "Teve pedágio?" no cadastro da viagem: de 1 a 4 ou mais pedágios, cada um com o seu valor e salvo separado. O total aparece na hora e entra no resultado da viagem e nos relatórios, sem duplicar em Despesas. Remover pedidos com valores pede confirmação. |
+| **Rota pela estrada** | No modo "GPS / rota", calcula a distância entre a origem e o destino (serviço OSRM). A barra de progresso segue as 5 etapas reais, com tempo limite, nova tentativa, rotas salvas no aparelho e erros explicados. A tela não trava, e você confirma ou ajusta a km. Também dá para medir a distância pelo GPS durante a viagem. |
 | **Cidades (autocomplete)** | Origem e destino com sugestões a partir de 2 letras: 5.571 municípios do IBGE de todas as UFs, embutidos no app e **sem internet**. A busca ignora acentos e maiúsculas, mostra "Cidade - UF" e coloca primeiro as cidades que você já usou e depois as mais populosas. Um toque escolhe a cidade, que é gravada com nome, UF e código IBGE (inclui latitude e longitude para futuros cálculos de rota). |
 | **Abastecimentos** | Avulsos ou dentro da viagem, sem contar duas vezes. Preço/litro ou total calculado automaticamente. Média km/L pelo método **tanque cheio a tanque cheio**. Sem dados suficientes, nenhuma média é mostrada. |
 | **Despesas** | 15 categorias, ligadas a caminhão e/ou viagem ou independentes, forma de pagamento e despesas **pessoais separadas** do custo do caminhão. |
@@ -49,12 +51,13 @@ O exemplo do briefing está nos testes: fretes de R$ 18.500 menos R$ 3.500 de co
 - **Gráficos e PDF** desenhados pelo próprio app (Canvas e `PdfDocument`), sem bibliotecas externas e sem internet.
 - **Camadas:** `domain/` (regras e cálculos puros, testáveis), `data/` (Room, repositório, backup), `ui/` (telas), `work/` (notificações, GPS), `util/` (PDF).
 - **Municípios:** `app/src/main/assets/municipios.csv`, a partir de [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros) (MIT), com estimativas de população do IBGE via [rfsaldanha/brpop](https://github.com/rfsaldanha/brpop) (MIT), usadas para ordenar as sugestões.
-- **Banco v2:** a migração 1→2 adiciona UF e código IBGE às viagens sem apagar nada.
+- **Banco v3:** as migrações 1→2 (UF e código IBGE nas viagens) e 2→3 (tabela `tolls`, um registro por pedágio) não apagam nada. Um teste no CI confere o SQL das migrações contra o esquema gerado pelo Room.
+- **Rotas:** [OSRM](https://project-osrm.org) público (`router.project-osrm.org`). Esse servidor é gratuito e de uso leve, sem garantia de disponibilidade. Para publicar em escala, troque `RouteService.BASE_URL` por um servidor próprio ou por um serviço com chave (por exemplo, OpenRouteService).
 - minSdk 26 (Android 8.0), targetSdk 35.
 
 ## Testes
 
-`app/src/test/.../domain` tem 28 testes: cálculos: resultado operacional, pendentes x recebidos, recebimento em outro mês, caminhões separados, despesa pessoal, ida/volta vazia e carregada, valor por km, divisão por zero, hodômetro, abastecimento sem duplicar, média km/L (tanque cheio, parcial no meio, dados insuficientes, por caminhão e por período), formatação e leitura de R$, datas, recorrências (sem duplicar, último dia do mês, pausadas) e busca de cidades (base completa, acentos, mínimo de 2 letras, filtro por UF, cidades já usadas primeiro). Eles rodam automaticamente no GitHub antes de gerar o APK.
+`app/src/test/.../domain` tem 38 testes: cálculos: resultado operacional, pendentes x recebidos, recebimento em outro mês, caminhões separados, despesa pessoal, ida/volta vazia e carregada, valor por km, divisão por zero, hodômetro, abastecimento sem duplicar, média km/L (tanque cheio, parcial no meio, dados insuficientes, por caminhão e por período), formatação e leitura de R$, datas, recorrências (sem duplicar, último dia do mês, pausadas) e busca de cidades (base completa, acentos, mínimo de 2 letras, filtro por UF, cidades já usadas primeiro). Eles rodam automaticamente no GitHub antes de gerar o APK.
 
 ```
 ./gradlew testDebugUnitTest assembleDebug

@@ -326,7 +326,8 @@ fun PrivacyScreen(onBack: () -> Unit) {
     ScreenScaffold(title = "Política de privacidade", onBack = onBack) { pad ->
         FormColumn(pad) {
             val sections = listOf(
-                "Onde ficam seus dados" to "Todas as informações (caminhões, viagens, abastecimentos, despesas, manutenções e relatórios) ficam salvas apenas no seu celular, em um banco de dados local. O Rota da Gestão não possui servidor e não envia seus dados para a internet.",
+                "Onde ficam seus dados" to "Todas as informações (caminhões, viagens, abastecimentos, despesas, manutenções e relatórios) ficam salvas apenas no seu celular, em um banco de dados local. O Rota da Gestão não possui servidor próprio e não envia seus dados financeiros para a internet.",
+                "Cálculo de rota" to "Ao tocar em \"Calcular rota\", o app envia somente as coordenadas das cidades de origem e destino ao serviço público de rotas OSRM (router.project-osrm.org) para obter a distância pela estrada. Nenhum valor financeiro, nome ou dado do caminhão é enviado. O resultado fica salvo no aparelho. Todo o resto do app funciona sem internet.",
                 "Localização (GPS)" to "A localização só é usada quando você escolhe medir a distância de uma viagem pelo GPS. Enquanto mede, o app mostra uma notificação fixa. A distância é calculada no aparelho e nenhuma posição é enviada para fora dele.",
                 "Notificações" to "Usadas apenas para o fechamento mensal (todo dia 1º) e para indicar que o GPS está medindo. Você pode desativá-las em Ajustes.",
                 "Backup e PDF" to "Os arquivos de backup e os relatórios em PDF são gerados no aparelho. Eles só saem do celular quando você mesmo escolhe compartilhar ou salvar em outro local.",
@@ -364,7 +365,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Text("Gestão financeira para caminhoneiros autônomos e pequenas frotas: fretes recebidos e pendentes, combustível e média km/L, despesas, manutenções e o resultado real de cada mês.",
                     style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Start)
                 Spacer(Modifier.height(8.dp))
-                Text("Funciona 100% offline. Seus dados ficam no seu celular.", style = MaterialTheme.typography.bodySmall,
+                Text("Funciona offline (só o cálculo de rota usa internet). Seus dados ficam no seu celular.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

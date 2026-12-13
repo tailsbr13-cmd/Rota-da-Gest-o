@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.rotadagestao"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     // Assinatura de release opcional: configure os "secrets" no GitHub (ver PUBLICACAO.md).

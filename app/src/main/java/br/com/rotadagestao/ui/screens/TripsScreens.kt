@@ -63,9 +63,12 @@ import br.com.rotadagestao.domain.FuelCalculator
 import br.com.rotadagestao.domain.KmMode
 import br.com.rotadagestao.domain.PaymentMethod
 import br.com.rotadagestao.domain.PaymentStatus
+import br.com.rotadagestao.domain.Tolls
 import br.com.rotadagestao.ui.AppViewModel
 import br.com.rotadagestao.ui.components.Badge
 import br.com.rotadagestao.ui.components.ChoiceChips
+import br.com.rotadagestao.ui.components.RouteCalcCard
+import br.com.rotadagestao.ui.components.TollsSection
 import br.com.rotadagestao.ui.components.CityField
 import br.com.rotadagestao.ui.components.DateField
 import br.com.rotadagestao.ui.components.DeleteAction
@@ -234,7 +237,18 @@ fun GpsCard(onUse: ((Double) -> Unit)? = null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.GpsFixed, null, tint = if (gps.running) LocalExtra.current.positive else MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(8.dp))
-            Text(if (gps.running) "GPS medindo a viagem…" else "Medição pelo GPS", style = MaterialTheme.typography.titleSmall)
+            Text(
+                when {
+                    gps.running && gps.fixes == 0 -> "Aguardando sinal do GPS…"
+                    gps.running -> "GPS medindo a viagem…"
+                    else -> "Medir durante a viagem (GPS)"
+                },
+                style = MaterialTheme.typography.titleSmall
+            )
+        }
+        if (gps.running && gps.fixes == 0) {
+            Text("Ainda sem sinal de satélite. Em locais fechados pode demorar alguns minutos — a distância começa a contar quando o sinal chegar e o caminhão andar.",
+                style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.warning, modifier = Modifier.padding(top = 4.dp))
         }
         Text("Distância estimada pelo GPS: " + Formats.km(gps.km), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
         Text("É uma estimativa do celular. Revise antes de salvar — o hodômetro do caminhão é a medida oficial.",
@@ -306,6 +320,11 @@ fun TripFormScreen(vm: AppViewModel, id: Long, returnOf: Long, onBack: () -> Uni
     var linked by remember { mutableStateOf(existing?.linkedTripId ?: returnBase?.id) }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var hadFuel by remember { mutableStateOf(false) }
+    // Pedágios: recupera todos os já cadastrados ao editar
+    val savedTolls = existing?.let { data.tollsOf(it.id) } ?: emptyList()
+    var hasToll by remember { mutableStateOf(savedTolls.isNotEmpty()) }
+    var tollTexts by remember { mutableStateOf(savedTolls.map { Formats.moneyInput(it.amountCents) }) }
+    val tollInput = Tolls.read(tollTexts)
     var showErrors by remember { mutableStateOf(false) }
 
     // Prefill do hodômetro inicial com a km atual do caminhão
@@ -338,7 +357,8 @@ fun TripFormScreen(vm: AppViewModel, id: Long, returnOf: Long, onBack: () -> Uni
         else -> null
     }
     val errArrival = if (arrival != null && departure != null && arrival!! < departure!!) "Chegada antes da saída" else null
-    val valid = listOf(errTruck, errKm, errFreight, errReceived, errArrival).all { it == null } && departure != null
+    val errTolls = if (hasToll && !tollInput.isValid) "Preencha o valor de cada pedágio" else null
+    val valid = listOf(errTruck, errKm, errFreight, errReceived, errArrival, errTolls).all { it == null } && departure != null
 
     ScreenScaffold(
         title = when { existing != null -> "Editar viagem"; returnBase != null -> "Cadastrar volta"; else -> "Nova viagem" },
@@ -375,11 +395,19 @@ fun TripFormScreen(vm: AppViewModel, id: Long, returnOf: Long, onBack: () -> Uni
                     )
                 }
                 KmMode.GPS -> {
+                    RouteCalcCard(
+                        from = originCity?.takeIf { it.label == originText } ?: CitySearch.resolve(cities, originText),
+                        to = destinationCity?.takeIf { it.label == destinationText } ?: CitySearch.resolve(cities, destinationText),
+                        onUse = { r -> gpsKm = r.km; kmText = Formats.decimal(r.km) },
+                        onManual = { kmMode = KmMode.MANUAL }
+                    )
+                    Text("Ou meça a distância durante a viagem:", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     GpsCard(onUse = { v -> gpsKm = v; kmText = Formats.decimal(v) })
                     NumberField(
                         "Km efetivamente percorridos (revise)", kmText, { kmText = it }, suffix = "km",
                         error = if (showErrors) errKm else null,
-                        supporting = gpsKm?.let { "Estimado pelo GPS: " + Formats.km(it) }
+                        supporting = gpsKm?.let { "Distância estimada (rota/GPS): " + Formats.km(it) }
                     )
                 }
             }
@@ -392,6 +420,9 @@ fun TripFormScreen(vm: AppViewModel, id: Long, returnOf: Long, onBack: () -> Uni
             ChoiceChips(PaymentStatus.entries.toList(), status, { it.label }, { status = it })
             if (status == PaymentStatus.PARTIAL) MoneyField("Valor já recebido", receivedText, { receivedText = it }, error = errReceived)
             if (status != PaymentStatus.PENDING) DateField("Data do recebimento", receivedDay, { receivedDay = it })
+
+            SectionTitle("Despesas da viagem")
+            TollsSection(hasToll, tollTexts, showErrors) { yes, texts -> hasToll = yes; tollTexts = texts }
 
             val candidates = data.trips.filter { it.truckId == truckId && it.id != existing?.id }.take(30)
             if (candidates.isNotEmpty()) {
@@ -438,7 +469,8 @@ fun TripFormScreen(vm: AppViewModel, id: Long, returnOf: Long, onBack: () -> Uni
                 )
                 if (kmMode == KmMode.GPS && gpsKm != null) GpsTracker.reset(ctx)
                 val goFuel = hadFuel
-                vm.saveTrip(entity) { newId ->
+                val tollValues: List<Long> = if (hasToll) tollInput.values.map { it ?: 0L } else emptyList()
+                vm.saveTrip(entity, tollValues) { newId ->
                     vm.toast("Viagem salva")
                     if (goFuel) onSavedWithFuel(newId) else onBack()
                 }
@@ -503,7 +535,15 @@ fun TripDetailScreen(
                 if (t.gpsKm != null) KeyValue("Estimativa do GPS", Formats.km(t.gpsKm))
                 KeyValue("Valor por km", r.perKmCents?.let { Formats.money(it) } ?: "—")
                 KeyValue("Combustível da viagem", Formats.money(r.fuelCents), ext.negative)
-                KeyValue("Despesas da viagem", Formats.money(r.costsCents - r.fuelCents), ext.negative)
+                val tripTolls = data.tollsOf(t.id)
+                if (tripTolls.isNotEmpty()) {
+                    KeyValue("Pedágios (" + tripTolls.size + ")", Formats.money(r.tollCents), ext.negative)
+                    tripTolls.forEach { tl ->
+                        Text("   Pedágio " + tl.position + ": " + Formats.money(tl.amountCents), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                KeyValue("Outras despesas da viagem", Formats.money(r.costsCents - r.fuelCents - r.tollCents), ext.negative)
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 KeyValue("Resultado da viagem", Formats.money(r.resultCents), if (r.resultCents >= 0) ext.positive else ext.negative, bold = true)
             }

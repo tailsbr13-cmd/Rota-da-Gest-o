@@ -12,6 +12,7 @@ import br.com.rotadagestao.domain.MaintRec
 import br.com.rotadagestao.domain.PaymentMethod
 import br.com.rotadagestao.domain.PaymentStatus
 import br.com.rotadagestao.domain.RecurringRec
+import br.com.rotadagestao.domain.TollRec
 import br.com.rotadagestao.domain.TripRec
 
 /*
@@ -70,6 +71,28 @@ data class TripEntity(
     val destinationLabel: String get() = cityLabel(destination, destinationUf)
     val route: String get() = listOf(originLabel, destinationLabel).filter { it.isNotBlank() }.joinToString(" → ").ifBlank { "Viagem sem rota" }
     fun toRec() = TripRec(id, truckId, departureDay, km, freightCents, receivedCents, receivedDay, status, loaded)
+}
+
+/**
+ * Pedágio individual de uma viagem (ligado também ao caminhão).
+ * Não é gravado como despesa: entra uma única vez nos relatórios, pela viagem.
+ */
+@Entity(
+    tableName = "tolls",
+    foreignKeys = [
+        ForeignKey(entity = TripEntity::class, parentColumns = ["id"], childColumns = ["tripId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = TruckEntity::class, parentColumns = ["id"], childColumns = ["truckId"], onDelete = ForeignKey.CASCADE)
+    ],
+    indices = [Index("tripId"), Index("truckId")]
+)
+data class TollEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tripId: Long,
+    val truckId: Long,
+    val position: Int,
+    val amountCents: Long
+) {
+    fun toRec(day: Long) = TollRec(id, tripId, truckId, day, amountCents)
 }
 
 /** "Ribeirão Preto" + "SP" -> "Ribeirão Preto - SP" */

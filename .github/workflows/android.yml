@@ -31,10 +31,24 @@ jobs:
         run: chmod +x gradlew
 
       - name: Testes dos cálculos financeiros
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee build-test.log
 
       - name: Gerar APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee build-apk.log
+
+      - name: Mostrar erros encontrados
+        if: failure()
+        run: |
+          cat build-*.log 2>/dev/null | grep -E "^e: |error:|FAILED|What went wrong" -A3 | head -60 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          for f in $(find app/build/test-results -name "*.xml" 2>/dev/null); do
+            grep -o '<failure message="[^"]*"' "$f" | head -10 | sed 's/<failure message=/::error::TESTE /'
+          done
 
       - name: Renomear APK
         run: |
