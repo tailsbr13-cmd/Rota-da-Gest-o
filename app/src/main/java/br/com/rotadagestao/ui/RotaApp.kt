@@ -60,6 +60,7 @@ import br.com.rotadagestao.ui.screens.TripsScreen
 import br.com.rotadagestao.ui.screens.TruckFormScreen
 import br.com.rotadagestao.ui.screens.TrucksScreen
 import br.com.rotadagestao.ui.screens.UpdateScreen
+import br.com.rotadagestao.ui.screens.SupportScreen
 import br.com.rotadagestao.ui.theme.RotaTheme
 
 /** Rotas de navegação. Parâmetros opcionais usam -1 como "nenhum". */
@@ -74,6 +75,7 @@ object Routes {
     const val PRIVACY = "privacy"
     const val ABOUT = "about"
     const val UPDATES = "updates"
+    const val SUPPORT = "support"
 
     fun tripForm(id: Long = -1, returnOf: Long = -1) = "trip/edit?id=$id&returnOf=$returnOf"
     fun tripDetail(id: Long) = "tripdetail/$id"
@@ -218,7 +220,8 @@ private fun AppNavHost(nav: NavHostController, vm: AppViewModel) {
                 onReports = { nav.goTab(Routes.REPORTS) },
                 onPrivacy = { nav.navigate(Routes.PRIVACY) },
                 onAbout = { nav.navigate(Routes.ABOUT) },
-                onUpdates = { nav.navigate(Routes.UPDATES) }
+                onUpdates = { nav.navigate(Routes.UPDATES) },
+                onSupport = { nav.navigate(Routes.SUPPORT) }
             )
         }
         composable(Routes.TRUCKS) {
@@ -271,5 +274,6 @@ private fun AppNavHost(nav: NavHostController, vm: AppViewModel) {
         composable(Routes.PRIVACY) { PrivacyScreen(onBack = back) }
         composable(Routes.ABOUT) { AboutScreen(onBack = back) }
         composable(Routes.UPDATES) { UpdateScreen(vm, onBack = back) }
+        composable(Routes.SUPPORT) { SupportScreen(vm, onBack = back) }
     }
 }

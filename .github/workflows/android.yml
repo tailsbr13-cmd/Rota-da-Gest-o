@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 40
     env:
       HAS_KEYSTORE: ${{ secrets.RG_KEYSTORE_BASE64 != '' }}
+      RG_SUPPORT_URL: ${{ vars.RG_SUPPORT_URL }}
     steps:
       - name: Baixar o código
         uses: actions/checkout@v4

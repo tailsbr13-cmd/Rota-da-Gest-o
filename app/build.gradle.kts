@@ -16,9 +16,12 @@ android {
         // versionCode = número da compilação no GitHub (sempre maior que o anterior => nunca há downgrade).
         // Fora do GitHub usa o valor fixo abaixo.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 3
-        versionName = "1.3.0"
+        versionName = "1.4.0"
         // Atualizador via GitHub Releases (desligue para a versão da Play Store: a loja não permite autoatualização).
         buildConfigField("String", "UPDATE_REPO", "\"tailsbr13-cmd/Rota-da-Gest-o\"")
+        // Central de Suporte: endereço do serviço de envio (Google Apps Script). Vazio = abre o app de e-mail.
+        // Configure no GitHub em Settings > Secrets and variables > Actions > Variables: RG_SUPPORT_URL.
+        buildConfigField("String", "SUPPORT_URL", "\"" + (System.getenv("RG_SUPPORT_URL") ?: "").trim() + "\"")
         buildConfigField("boolean", "UPDATER_ENABLED", (System.getenv("RG_PLAY_STORE") != "true").toString())
     }
 

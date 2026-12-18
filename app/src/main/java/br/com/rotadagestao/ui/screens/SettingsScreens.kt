@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.HeadsetMic
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import br.com.rotadagestao.data.AutoBackup
@@ -106,7 +107,7 @@ private fun NavRow(icon: ImageVector, title: String, subtitle: String? = null, o
 }
 
 @Composable
-fun SettingsScreen(vm: AppViewModel, onTrucks: () -> Unit, onBackup: () -> Unit, onReports: () -> Unit, onPrivacy: () -> Unit, onAbout: () -> Unit, onUpdates: () -> Unit) {
+fun SettingsScreen(vm: AppViewModel, onTrucks: () -> Unit, onBackup: () -> Unit, onReports: () -> Unit, onPrivacy: () -> Unit, onAbout: () -> Unit, onUpdates: () -> Unit, onSupport: () -> Unit) {
     val data by vm.data.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -123,6 +124,9 @@ fun SettingsScreen(vm: AppViewModel, onTrucks: () -> Unit, onBackup: () -> Unit,
 
     ScreenScaffold(title = "Ajustes") { pad ->
         FormColumn(pad) {
+            RCard {
+                NavRow(Icons.Default.HeadsetMic, "Central de Suporte", "Envie uma sugestão ou relate um problema", onSupport)
+            }
             SectionTitle("Frota")
             RCard {
                 NavRow(Icons.Default.LocalShipping, "Caminhões", "${data.trucks.size} cadastrado(s)", onTrucks)
@@ -408,6 +412,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 "Localização (GPS)" to "A localização só é usada quando você escolhe medir a distância de uma viagem pelo GPS. Enquanto mede, o app mostra uma notificação fixa. A distância é calculada no aparelho e nenhuma posição é enviada para fora dele.",
                 "Notificações" to "Usadas apenas para o fechamento mensal (todo dia 1º) e para indicar que o GPS está medindo. Você pode desativá-las em Ajustes.",
                 "Backup e PDF" to "Os arquivos de backup e os relatórios em PDF são gerados no aparelho. O backup automático grava apenas na pasta que você escolher. Nada sai do celular sem que você escolha.",
+                "Central de Suporte" to "Quando você envia um chamado, a categoria, a descrição, a imagem anexada (se houver), a versão do app e o modelo do celular são enviados por e-mail à equipe do Rota da Gestão. Nenhum dado financeiro, viagem ou caminhão é incluído.",
                 "Atualizações" to "O app consulta o GitHub (repositório oficial do Rota da Gestão) para saber se há versão nova. Nessa consulta nenhum dado seu é enviado. O APK baixado só é instalado depois de conferido e com a sua confirmação no instalador do Android.",
                 "Exclusão" to "Você pode excluir qualquer registro a qualquer momento. Ao desinstalar o aplicativo, todos os dados salvos nele são apagados do aparelho — faça um backup antes.",
                 "Contato" to "Dúvidas sobre privacidade podem ser enviadas ao desenvolvedor pelo canal informado na página do aplicativo na Google Play."

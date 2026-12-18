@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="relatorios" path="relatorios/" />
     <cache-path name="atualizacoes" path="updates/" />
+    <files-path name="suporte" path="support/" />
 </paths>
