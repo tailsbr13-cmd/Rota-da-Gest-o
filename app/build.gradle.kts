@@ -20,8 +20,10 @@ android {
         // Atualizador via GitHub Releases (desligue para a versão da Play Store: a loja não permite autoatualização).
         buildConfigField("String", "UPDATE_REPO", "\"tailsbr13-cmd/Rota-da-Gest-o\"")
         // Central de Suporte: endereço do serviço de envio (Google Apps Script). Vazio = abre o app de e-mail.
-        // Configure no GitHub em Settings > Secrets and variables > Actions > Variables: RG_SUPPORT_URL.
-        buildConfigField("String", "SUPPORT_URL", "\"" + (System.getenv("RG_SUPPORT_URL") ?: "").trim() + "\"")
+        // Endereço padrão abaixo; para trocar sem mexer no código, crie a variável RG_SUPPORT_URL no GitHub (Actions > Variables).
+        val supportUrl = System.getenv("RG_SUPPORT_URL")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "https://script.google.com/macros/s/AKfycbzTNUC_nXb7aggbtqUWnh-_pcK72RdYC0nJRcVm2QZKQ-XIK1pNbe47QFjQJeS6FiPk/exec"
+        buildConfigField("String", "SUPPORT_URL", "\"" + supportUrl + "\"")
         buildConfigField("boolean", "UPDATER_ENABLED", (System.getenv("RG_PLAY_STORE") != "true").toString())
     }
 
