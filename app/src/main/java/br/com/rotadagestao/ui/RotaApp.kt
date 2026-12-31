@@ -97,7 +97,12 @@ private val tabs = listOf(
 )
 
 @Composable
-fun RotaApp(vm: AppViewModel) {
+/**
+ * @param startRoute aba inicial (padrão: Início).
+ * @param openRoute tela aberta logo em seguida (usado para gerar as capturas da loja).
+ * @param tripsTab aba inicial da tela de Viagens (0 = viagens, 1 = abastecimentos).
+ */
+fun RotaApp(vm: AppViewModel, startRoute: String = Routes.HOME, openRoute: String? = null, tripsTab: Int = 0) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val openReport by vm.openReport.collectAsStateWithLifecycle()
@@ -157,7 +162,7 @@ fun RotaApp(vm: AppViewModel) {
             }
         ) { inner ->
             Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding()).consumeWindowInsets(inner)) {
-                AppNavHost(nav, vm)
+                AppNavHost(nav, vm, startRoute, tripsTab, openRoute)
             }
         }
     }
@@ -172,14 +177,14 @@ private fun NavHostController.goTab(route: String) {
 }
 
 @Composable
-private fun AppNavHost(nav: NavHostController, vm: AppViewModel) {
+private fun AppNavHost(nav: NavHostController, vm: AppViewModel, startRoute: String, tripsTab: Int, openRoute: String?) {
     val back: () -> Unit = { nav.popBackStack() }
     val idArg = navArgument("id") { type = NavType.LongType; defaultValue = -1L }
     val tripArg = navArgument("tripId") { type = NavType.LongType; defaultValue = -1L }
 
     NavHost(
         navController = nav,
-        startDestination = Routes.HOME,
+        startDestination = startRoute,
         enterTransition = { fadeIn() + slideInHorizontally { it / 12 } },
         exitTransition = { fadeOut() },
         popEnterTransition = { fadeIn() },
@@ -193,6 +198,7 @@ private fun AppNavHost(nav: NavHostController, vm: AppViewModel) {
         composable(Routes.TRIPS) {
             TripsScreen(
                 vm,
+                initialTab = tripsTab,
                 onNewTrip = { nav.navigate(Routes.tripForm()) },
                 onOpenTrip = { nav.navigate(Routes.tripDetail(it)) },
                 onNewFuel = { nav.navigate(Routes.fuelForm()) },
@@ -276,4 +282,6 @@ private fun AppNavHost(nav: NavHostController, vm: AppViewModel) {
         composable(Routes.UPDATES) { UpdateScreen(vm, onBack = back) }
         composable(Routes.SUPPORT) { SupportScreen(vm, onBack = back) }
     }
+    // Abre uma tela específica logo depois de montar a navegação (usado nas capturas da loja).
+    LaunchedEffect(openRoute) { if (openRoute != null) nav.navigate(openRoute) }
 }

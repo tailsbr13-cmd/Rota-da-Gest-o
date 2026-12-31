@@ -100,10 +100,11 @@ fun TripsScreen(
     onOpenTrip: (Long) -> Unit,
     onNewFuel: () -> Unit,
     onOpenFuel: (Long) -> Unit,
-    onNewTruck: () -> Unit
+    onNewTruck: () -> Unit,
+    initialTab: Int = 0
 ) {
     val data by vm.data.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var truckId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     ScreenScaffold(

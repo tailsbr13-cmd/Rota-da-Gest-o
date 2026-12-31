@@ -2,18 +2,13 @@ package br.com.rotadagestao
 
 import android.app.Application
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
+import android.graphics.Canvas
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.test.core.app.ApplicationProvider
 import br.com.rotadagestao.data.ExpenseEntity
 import br.com.rotadagestao.data.FuelingEntity
@@ -28,22 +23,24 @@ import br.com.rotadagestao.domain.PaymentMethod
 import br.com.rotadagestao.domain.PaymentStatus
 import br.com.rotadagestao.ui.AppViewModel
 import br.com.rotadagestao.ui.RotaApp
+import br.com.rotadagestao.ui.Routes
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.Duration
 import java.time.YearMonth
 
 /**
  * Gera as capturas de tela da Google Play a partir das TELAS REAIS do app, com dados de exemplo.
  * 360x640 dp em xxhdpi = 1080 x 1920 px (proporção 9:16 exigida pela Play).
- *
- * Só roda quando pedido (-Drg.screenshots=true, ver workflow "Capturas da loja").
+ * Só roda quando pedido (RG_SCREENSHOTS=true, workflow "Capturas da loja").
  * Saída: arquivos PNG na pasta app/build/store-screenshots
  */
 @RunWith(RobolectricTestRunner::class)
@@ -51,60 +48,52 @@ import java.time.YearMonth
 @Config(application = Application::class, sdk = [34], qualifiers = "w360dp-h640dp-port-xxhdpi")
 class StoreScreenshotsTest {
 
-    @get:Rule
-    val compose = createAndroidComposeRule<ComponentActivity>()
-
     private val out = File("build/store-screenshots").apply { mkdirs() }
-
-    /** Avança o relógio das animações (gráficos animam por 0,7 s) e espera a tela assentar. */
-    private fun settle(ms: Long = 2_500) {
-        compose.mainClock.advanceTimeBy(ms)
-        try {
-            compose.waitForIdle()
-        } catch (e: Throwable) {
-            println("Aviso: a tela não ficou totalmente parada (${e.javaClass.simpleName}: ${e.message?.take(200)}). Seguindo com a captura.")
-        }
-    }
-
     private val log = StringBuilder()
 
-    private fun report(name: String, e: Throwable) {
-        log.appendLine("=== $name: ${e.javaClass.name}: ${e.message}")
-        e.stackTrace.take(25).forEach { log.appendLine("    at $it") }
-        var c = e.cause
-        while (c != null) {
-            log.appendLine("  Caused by ${c.javaClass.name}: ${c.message}")
-            c.stackTrace.take(10).forEach { log.appendLine("    at $it") }
-            c = c.cause
-        }
+    private fun note(s: String) {
+        log.appendLine(s)
         File(out, "diagnostico.txt").writeText(log.toString())
     }
 
-    private fun shot(name: String) {
-        settle()
+    /** Deixa o tempo passar: tarefas de fundo (banco) e o relógio da tela (animações). */
+    private fun pass(ms: Long) {
+        var t = 0L
+        while (t < ms) {
+            Thread.sleep(15)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+            t += 50
+        }
+    }
+
+    private fun capture(name: String, content: @Composable () -> Unit) {
         try {
-            val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+            val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            val activity = controller.get()
+            activity.setContent { content() }
+            pass(4_000)
+            val window = activity.window
+            val root = window.decorView
+            val bmp = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+            var copied = false
+            try {
+                var result = -1
+                PixelCopy.request(window, bmp, { r -> result = r }, Handler(Looper.getMainLooper()))
+                pass(300)
+                copied = result == PixelCopy.SUCCESS
+            } catch (e: Throwable) {
+                note("PixelCopy indisponível em $name: ${e.javaClass.simpleName}: ${e.message}")
+            }
+            if (!copied) root.draw(Canvas(bmp))
             File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            log.appendLine("OK $name (${bmp.width}x${bmp.height})")
+            note("OK $name ${bmp.width}x${bmp.height} (${if (copied) "PixelCopy" else "View.draw"})")
+            controller.pause().stop().destroy()
         } catch (e: Throwable) {
-            report(name, e)
+            note("=== ERRO $name: ${e.javaClass.name}: ${e.message}")
+            e.stackTrace.take(20).forEach { note("    at $it") }
+            var c = e.cause
+            while (c != null) { note("  Caused by ${c.javaClass.name}: ${c.message}"); c = c.cause }
         }
-        File(out, "diagnostico.txt").writeText(log.toString())
-    }
-
-    /** Executa um passo de navegação sem derrubar o teste inteiro. */
-    private fun step(name: String, block: () -> Unit) {
-        try { block() } catch (e: Throwable) { report(name, e) }
-    }
-
-    private fun scrollTo(text: String) {
-        val scrollables = compose.onAllNodes(hasScrollToNodeAction())
-        val n = scrollables.fetchSemanticsNodes().size
-        for (i in 0 until n) {
-            val ok = runCatching { scrollables[i].performScrollToNode(hasText(text)) }.isSuccess
-            if (ok) return
-        }
-        error("Não encontrei '$text' para rolar a tela")
     }
 
     @Test
@@ -112,71 +101,45 @@ class StoreScreenshotsTest {
         assumeTrue("Capturas só são geradas quando pedido", System.getProperty("rg.screenshots") == "true")
         val app = ApplicationProvider.getApplicationContext<Application>()
         Settings.get(app).setAskedNotificationPermission() // não abre o pedido de permissão nas capturas
-        val repo = Repository.get(app)
-        val detailRoute = runBlocking { seed(repo) }
+        val detailTrip = runBlocking { seed(Repository.get(app)) }
 
         val vm = AppViewModel(app)
-        compose.mainClock.autoAdvance = false
-        compose.setContent { RotaApp(vm) }
         var tries = 0
-        while (vm.data.value.trips.size < 10 && tries++ < 200) {
-            Thread.sleep(100)
-            settle(100)
-        }
-        println("Dados carregados: ${vm.data.value.trips.size} viagens")
+        while (vm.data.value.trips.size < 10 && tries++ < 200) pass(100)
+        note("Dados carregados: ${vm.data.value.trips.size} viagens")
 
-        // 1. Início: resultado do mês
-        shot("01-inicio")
-
-        // 2. Início: gráficos
-        step("rolar-graficos") { scrollTo("EVOLUÇÃO MENSAL (ÚLTIMOS 6 MESES)") }
-        shot("02-graficos")
-
-        // 3. Viagens
-        step("aba-viagens") { compose.onNodeWithContentDescription("Viagens").performClick() }
-        shot("03-viagens")
-
-        // 4. Detalhe da viagem (frete, km, pedágios, resultado)
-        step("abrir-detalhe") { compose.onAllNodesWithText(detailRoute)[0].performClick() }
-        shot("04-detalhe-da-viagem")
-        step("voltar") { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() } }
-
-        // 5. Abastecimentos e média km/L
-        step("aba-abastecimentos") { compose.onNodeWithText("Abastecimentos").performClick() }
-        shot("05-abastecimentos")
-
-        // 6. Relatórios
-        step("aba-relatorios") { compose.onNodeWithContentDescription("Relatórios").performClick() }
-        shot("06-relatorios")
-
-        // 7. Despesas
-        step("aba-despesas") { compose.onNodeWithContentDescription("Despesas").performClick() }
-        shot("07-despesas")
-        File(out, "diagnostico.txt").writeText(log.toString())
+        capture("01-inicio") { RotaApp(vm) }
+        capture("02-viagens") { RotaApp(vm, startRoute = Routes.TRIPS) }
+        capture("03-detalhe-da-viagem") { RotaApp(vm, startRoute = Routes.TRIPS, openRoute = Routes.tripDetail(detailTrip)) }
+        capture("04-abastecimentos") { RotaApp(vm, startRoute = Routes.TRIPS, tripsTab = 1) }
+        capture("05-relatorios") { RotaApp(vm, startRoute = Routes.REPORTS) }
+        capture("06-despesas") { RotaApp(vm, startRoute = Routes.EXPENSES) }
     }
 
-    /** Dados de exemplo (fictícios). Retorna a rota da viagem mostrada no detalhe. */
-    private suspend fun seed(repo: Repository): String {
+    /** Dados de exemplo (fictícios). Retorna o id da viagem mostrada no detalhe. */
+    private suspend fun seed(repo: Repository): Long {
         val ym = YearMonth.now()
-        fun d(day: Int, back: Long = 0) = ym.minusMonths(back).atDay(day.coerceAtMost(ym.minusMonths(back).lengthOfMonth())).toEpochDay()
+        fun d(day: Int, back: Long = 0): Long {
+            val m = ym.minusMonths(back)
+            return m.atDay(day.coerceAtMost(m.lengthOfMonth())).toEpochDay()
+        }
 
-        val t1 = repo.saveTruck(TruckEntity(name = "Cavalo 01", brand = "", model = "Carroceria aberta", year = 2020, plate = "RTA1G23",
-            currentKm = 122_600.0, createdDay = d(1, 3)))
-        val t2 = repo.saveTruck(TruckEntity(name = "Bitruck 02", brand = "", model = "Baú", year = 2018, plate = "GST4H56",
-            currentKm = 287_400.0, createdDay = d(1, 3)))
+        val t1 = repo.saveTruck(TruckEntity(name = "Cavalo 01", model = "Carroceria aberta", year = 2020, plate = "RTA1G23",
+            currentKm = 122_600.0, createdDay = d(1, 6)))
+        val t2 = repo.saveTruck(TruckEntity(name = "Bitruck 02", model = "Baú", year = 2018, plate = "GST4H56",
+            currentKm = 287_400.0, createdDay = d(1, 6)))
 
         suspend fun trip(truck: Long, day: Int, back: Long, o: String, ou: String, de: String, du: String, km: Double, freight: Long,
                          status: PaymentStatus = PaymentStatus.RECEIVED, received: Long = 0, loaded: Boolean = true,
-                         tolls: List<Long> = emptyList(), mode: KmMode = KmMode.MANUAL): Long =
+                         tolls: List<Long> = emptyList()): Long =
             repo.saveTrip(
                 TripEntity(truckId = truck, departureDay = d(day, back), arrivalDay = d(day + 1, back), origin = o, originUf = ou,
-                    destination = de, destinationUf = du, loaded = loaded, kmMode = mode, km = km, freightCents = freight,
+                    destination = de, destinationUf = du, loaded = loaded, kmMode = KmMode.MANUAL, km = km, freightCents = freight,
                     status = status, receivedCents = if (status == PaymentStatus.RECEIVED) freight else received,
                     receivedDay = if (status == PaymentStatus.PENDING) null else d(day + 2, back)),
                 tolls
             )
 
-        // Mês atual
         val ida = trip(t1, 2, 0, "São Paulo", "SP", "Ribeirão Preto", "SP", 316.0, 250_000, tolls = listOf(2_550, 3_000, 3_000))
         val volta = trip(t1, 4, 0, "Ribeirão Preto", "SP", "São Paulo", "SP", 316.0, 180_000, PaymentStatus.PARTIAL, received = 90_000,
             tolls = listOf(3_000, 3_000, 2_550))
@@ -187,7 +150,6 @@ class StoreScreenshotsTest {
         trip(t2, 9, 0, "Belo Horizonte", "MG", "Uberlândia", "MG", 540.0, 390_000, tolls = listOf(2_120, 2_120, 1_890))
         trip(t2, 15, 0, "Goiânia", "GO", "Brasília", "DF", 209.0, 160_000, loaded = false)
 
-        // Meses anteriores (para o gráfico de evolução)
         for (back in 1L..5L) {
             trip(t1, 5, back, "São Paulo", "SP", "Ribeirão Preto", "SP", 316.0, 230_000 + back * 9_000, tolls = listOf(2_550, 3_000))
             trip(t1, 14, back, "Campinas", "SP", "Curitiba", "PR", 520.0, 380_000 + back * 6_000, tolls = listOf(4_610, 2_340))
@@ -198,7 +160,6 @@ class StoreScreenshotsTest {
                 day = d(15, back), paymentMethod = PaymentMethod.PIX))
         }
 
-        // Abastecimentos do mês (tanque cheio a tanque cheio => média km/L)
         repo.saveFueling(FuelingEntity(truckId = t1, tripId = ida, day = d(2), station = "Posto Graal", odometer = 120_000.0,
             liters = 410.0, pricePerLiterCents = 609, totalCents = 249_690, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
         repo.saveFueling(FuelingEntity(truckId = t1, day = d(9), station = "Posto Castelo", odometer = 121_350.0,
@@ -210,7 +171,6 @@ class StoreScreenshotsTest {
         repo.saveFueling(FuelingEntity(truckId = t2, day = d(10), station = "Posto Anhanguera", odometer = 287_100.0,
             liters = 290.0, pricePerLiterCents = 612, totalCents = 177_480, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
 
-        // Despesas e manutenção do mês
         repo.saveExpense(ExpenseEntity(truckId = t1, tripId = ida, category = ExpenseCategory.FOOD, description = "Almoço e jantar",
             amountCents = 9_800, day = d(2), paymentMethod = PaymentMethod.PIX))
         repo.saveExpense(ExpenseEntity(truckId = t1, category = ExpenseCategory.LODGING, description = "Pernoite Curitiba",
@@ -226,6 +186,6 @@ class StoreScreenshotsTest {
         repo.saveMaintenance(MaintenanceEntity(truckId = t2, type = "Pneus", description = "2 pneus dianteiros", workshop = "Pneus Center",
             amountCents = 280_000, day = d(12), odometer = 286_900.0))
 
-        return "São Paulo - SP → Ribeirão Preto - SP"
+        return ida
     }
 }
