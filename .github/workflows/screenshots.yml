@@ -1,0 +1,56 @@
+name: Capturas da loja
+
+# Gera as capturas de tela da Google Play a partir das telas reais do app (1080x1920, 9:16).
+# Roda quando a mensagem do commit contém [screenshots], ou manualmente em Actions > Capturas da loja.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capturas:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screenshots]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Cache do Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+      - name: Gerar capturas
+        env:
+          RG_SCREENSHOTS: "true"
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew testGithubDebugUnitTest --tests "br.com.rotadagestao.StoreScreenshotsTest" --stacktrace 2>&1 | tee shots.log
+          ls -la app/build/store-screenshots
+      - name: Mostrar erros encontrados
+        if: failure()
+        run: |
+          cat shots.log 2>/dev/null | grep -E "^e: |error:|FAILED|What went wrong|Exception|Caused by" -A2 | head -60 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          for f in $(find app/build/test-results -name "*.xml" 2>/dev/null); do
+            grep -o '<failure message="[^"]*"' "$f" | head -5 | sed 's/<failure message=/::error::TESTE /'
+          done
+      - name: Publicar capturas (aba Releases, versão "Capturas da loja")
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: capturas-loja
+          name: Capturas da loja (Google Play)
+          body: Capturas de tela geradas a partir das telas reais do app, com dados de exemplo. 1080 x 1920 px (9:16).
+          prerelease: true
+          make_latest: false
+          files: app/build/store-screenshots/*.png

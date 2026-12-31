@@ -91,6 +91,9 @@ android {
         unitTests.all {
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+            // Capturas da Play Store (StoreScreenshotsTest): só quando RG_SCREENSHOTS=true.
+            it.systemProperty("rg.screenshots", System.getenv("RG_SCREENSHOTS") ?: "false")
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
         }
     }
 }
@@ -129,4 +132,8 @@ dependencies {
     // Testes de migração do banco com SQLite real (Robolectric)
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
+    // Capturas de tela da loja a partir das telas reais (Compose + Robolectric)
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
