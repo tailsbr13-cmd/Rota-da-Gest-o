@@ -44,7 +44,7 @@ import java.time.YearMonth
  * 360x640 dp em xxhdpi = 1080 x 1920 px (proporção 9:16 exigida pela Play).
  *
  * Só roda quando pedido (-Drg.screenshots=true, ver workflow "Capturas da loja").
- * Saída: app/build/store-screenshots/*.png
+ * Saída: arquivos PNG na pasta app/build/store-screenshots
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
