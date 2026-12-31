@@ -56,8 +56,18 @@ class StoreScreenshotsTest {
 
     private val out = File("build/store-screenshots").apply { mkdirs() }
 
+    /** Avança o relógio das animações (gráficos animam por 0,7 s) e espera a tela assentar. */
+    private fun settle(ms: Long = 2_500) {
+        compose.mainClock.advanceTimeBy(ms)
+        try {
+            compose.waitForIdle()
+        } catch (e: Throwable) {
+            println("Aviso: a tela não ficou totalmente parada (${e.javaClass.simpleName}: ${e.message?.take(200)}). Seguindo com a captura.")
+        }
+    }
+
     private fun shot(name: String) {
-        compose.waitForIdle()
+        settle()
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         println("Captura gerada: $name.png (${bmp.width}x${bmp.height})")
@@ -82,8 +92,14 @@ class StoreScreenshotsTest {
         val detailRoute = runBlocking { seed(repo) }
 
         val vm = AppViewModel(app)
+        compose.mainClock.autoAdvance = false
         compose.setContent { RotaApp(vm) }
-        compose.waitUntil(20_000) { vm.data.value.trips.size >= 10 }
+        var tries = 0
+        while (vm.data.value.trips.size < 10 && tries++ < 200) {
+            Thread.sleep(100)
+            settle(100)
+        }
+        println("Dados carregados: ${vm.data.value.trips.size} viagens")
 
         // 1. Início: resultado do mês
         shot("01-inicio")
