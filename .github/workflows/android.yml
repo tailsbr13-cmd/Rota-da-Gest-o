@@ -61,7 +61,13 @@ jobs:
           fi
           ./gradlew bundlePlayRelease --stacktrace 2>&1 | tee build-aab.log
           mkdir -p playstore
-          if [ -n "$KEYSTORE_B64" ]; then NOME="RotaDaGestao-playstore-build${{ github.run_number }}.aab"; else NOME="RotaDaGestao-playstore-build${{ github.run_number }}-SEM-ASSINATURA.aab"; fi
+          if [ -n "$KEYSTORE_B64" ]; then
+            NOME="RotaDaGestao-playstore-build${{ github.run_number }}.aab"
+            echo "::notice::AAB da Play Store ASSINADO com a chave de envio: $NOME"
+          else
+            NOME="RotaDaGestao-playstore-build${{ github.run_number }}-SEM-ASSINATURA.aab"
+            echo "::warning::AAB gerado SEM ASSINATURA (cadastre os secrets RG_KEYSTORE_* no GitHub)"
+          fi
           cp app/build/outputs/bundle/playRelease/app-play-release.aab "playstore/$NOME"
           cp app/build/outputs/mapping/playRelease/mapping.txt playstore/mapping.txt 2>/dev/null || true
           rm -f "$RUNNER_TEMP/upload.jks"

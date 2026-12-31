@@ -167,7 +167,7 @@ Rota da Gestão. Sua estrada, suas conquistas.
 | Gráfico de recursos 1024×500 | `docs/feature-graphic-1024x500.png` |
 | Capturas de tela do celular (mín. 2, recomendado 4 a 8) | Tire no celular, com dados de exemplo: Início, Nova viagem, Detalhe da viagem, Relatórios, Abastecimentos |
 
-> ⚠️ **Marca Volkswagen:** o ícone e a logo mostram o emblema da VW. Isso pode levar a recusa ou a reclamação de marca. Recomendado: usar uma versão do caminhão **sem o emblema** antes de enviar.
+> ✅ O ícone, a logo, a tela de abertura e as imagens da loja já estão **sem o emblema da Volkswagen** (removido da grade do caminhão), o que evita problema de marca registrada.
 
 ## Passo 6: teste fechado (obrigatório para conta pessoal nova)
 
