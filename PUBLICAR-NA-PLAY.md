@@ -52,8 +52,11 @@ Em 1 ou 2 minutos, estes links ficam no ar:
 
 ## Passo 3: criar o app no Play Console
 
-1. **Criar app** › Nome: `Rota da Gestão` › Idioma padrão: **Português (Brasil)** › **App** › **Gratuito** › aceite as declarações.
-   - Escolha **Gratuito** mesmo com o plano de assinaturas: o download é grátis e a cobrança vem depois, pelas assinaturas. Um app publicado como gratuito **não pode virar pago** depois.
+1. **Criar app** › Nome: `Rota da Gestão` › Idioma padrão: **Português (Brasil)** › **App** › **Pago** › aceite as declarações.
+   - O Rota da Gestão é de **compra única**: o motorista paga uma vez na Play Store e usa para sempre. Não há assinatura nem compra dentro do app.
+   - **Atenção:** escolha **Pago** já na criação. Um app publicado como gratuito **não pode virar pago** depois. O contrário (pago virar gratuito) é possível.
+   - Para vender, a Play exige um **perfil de pagamentos** (conta de comerciante) ligado à conta de desenvolvedor: **Configuração › Perfil de pagamentos**. Tenha em mãos os dados bancários para receber.
+   - O preço é definido em **Monetização › Preço do app**. Ele pode ser alterado depois sem nova versão.
 2. **Configuração › Integridade do app › Assinatura de apps do Google Play**: aceite (padrão). O Google guarda a chave principal, e você só usa a chave de envio.
 
 ## Passo 4: conteúdo do app (Política › Conteúdo do app)
@@ -63,7 +66,7 @@ Em 1 ou 2 minutos, estes links ficam no ar:
 | Política de privacidade | `https://tailsbr13-cmd.github.io/Rota-da-Gest-o/privacidade/` |
 | Acesso ao app | **Todas as funcionalidades estão disponíveis sem acesso especial** (não há login) |
 | Anúncios | **Não**, o app não contém anúncios |
-| Classificação do conteúdo | Categoria **Utilidades, produtividade, comunicação ou outros**. Responda **Não** para violência, conteúdo sexual, linguagem, drogas, jogos de azar. Usuários interagem entre si? **Não**. Compartilha localização com outros usuários? **Não**. Compras digitais? **Não** por enquanto (mude para Sim quando ativar as assinaturas). |
+| Classificação do conteúdo | Categoria **Utilidades, produtividade, comunicação ou outros**. Responda **Não** para violência, conteúdo sexual, linguagem, drogas, jogos de azar. Usuários interagem entre si? **Não**. Compartilha localização com outros usuários? **Não**. Compras digitais dentro do app? **Não** (o app é pago na loja, sem compras dentro dele). |
 | Público-alvo | **18 anos ou mais** |
 | App de notícias | Não |
 | Apps governamentais | Não |
@@ -175,6 +178,8 @@ Contas pessoais criadas depois de 13/11/2023 precisam de um **teste fechado com 
 3. Envie o **link de participação** para os testadores. Cada um precisa aceitar pelo link e instalar pela Play.
 4. Depois de 14 dias com 12 ou mais inscritos: **Painel › Solicitar acesso à produção**.
 
+> **App pago no teste fechado:** para os testadores não precisarem pagar, cadastre os mesmos e-mails também em **Configuração › Teste de licença**. Confira no Play Console como a compra aparece para eles antes de enviar o convite.
+
 ## Passo 7: novas versões
 
 1. Altere `versionName` em `app/build.gradle.kts` e o texto de `RELEASE_NOTES.md`.
@@ -183,6 +188,5 @@ Contas pessoais criadas depois de 13/11/2023 precisam de um **teste fechado com 
 
 ## O que ainda vai mudar (depois da conta criada)
 
-- Assinaturas (mensal R$ 15, anual R$ 100, vitalícia R$ 150) com Google Play Billing.
-- Verificação de licença (Play Integrity + servidor no Google Cloud), validando na primeira abertura e depois em silêncio, sem bloquear por falta de internet.
-- Ao ativar as assinaturas: classificação de conteúdo (compras digitais = Sim) e segurança dos dados (compras).
+- **Verificação de licença** (Play Integrity + servidor no Google Cloud) para impedir cópias do APK fora da loja: valida na primeira abertura e depois revalida em silêncio, sem nunca bloquear por falta de internet e sem apagar dados. Na compra única, o servidor confere se a conta Google **comprou o app** (`LICENSED`).
+- Não há assinaturas nem a biblioteca de cobrança (Google Play Billing): a compra é feita na própria página da loja.
