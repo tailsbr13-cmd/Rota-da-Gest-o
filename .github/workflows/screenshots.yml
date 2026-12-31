@@ -53,4 +53,6 @@ jobs:
           body: Capturas de tela geradas a partir das telas reais do app, com dados de exemplo. 1080 x 1920 px (9:16).
           prerelease: true
           make_latest: false
-          files: app/build/store-screenshots/*.png
+          files: |
+            app/build/store-screenshots/*.png
+            app/build/store-screenshots/diagnostico.txt

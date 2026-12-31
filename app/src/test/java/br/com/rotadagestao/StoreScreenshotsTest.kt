@@ -66,11 +66,35 @@ class StoreScreenshotsTest {
         }
     }
 
+    private val log = StringBuilder()
+
+    private fun report(name: String, e: Throwable) {
+        log.appendLine("=== $name: ${e.javaClass.name}: ${e.message}")
+        e.stackTrace.take(25).forEach { log.appendLine("    at $it") }
+        var c = e.cause
+        while (c != null) {
+            log.appendLine("  Caused by ${c.javaClass.name}: ${c.message}")
+            c.stackTrace.take(10).forEach { log.appendLine("    at $it") }
+            c = c.cause
+        }
+        File(out, "diagnostico.txt").writeText(log.toString())
+    }
+
     private fun shot(name: String) {
         settle()
-        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        println("Captura gerada: $name.png (${bmp.width}x${bmp.height})")
+        try {
+            val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+            File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            log.appendLine("OK $name (${bmp.width}x${bmp.height})")
+        } catch (e: Throwable) {
+            report(name, e)
+        }
+        File(out, "diagnostico.txt").writeText(log.toString())
+    }
+
+    /** Executa um passo de navegação sem derrubar o teste inteiro. */
+    private fun step(name: String, block: () -> Unit) {
+        try { block() } catch (e: Throwable) { report(name, e) }
     }
 
     private fun scrollTo(text: String) {
@@ -105,29 +129,30 @@ class StoreScreenshotsTest {
         shot("01-inicio")
 
         // 2. Início: gráficos
-        scrollTo("EVOLUÇÃO MENSAL (ÚLTIMOS 6 MESES)")
+        step("rolar-graficos") { scrollTo("EVOLUÇÃO MENSAL (ÚLTIMOS 6 MESES)") }
         shot("02-graficos")
 
         // 3. Viagens
-        compose.onNodeWithContentDescription("Viagens").performClick()
+        step("aba-viagens") { compose.onNodeWithContentDescription("Viagens").performClick() }
         shot("03-viagens")
 
         // 4. Detalhe da viagem (frete, km, pedágios, resultado)
-        compose.onAllNodesWithText(detailRoute)[0].performClick()
+        step("abrir-detalhe") { compose.onAllNodesWithText(detailRoute)[0].performClick() }
         shot("04-detalhe-da-viagem")
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        step("voltar") { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() } }
 
         // 5. Abastecimentos e média km/L
-        compose.onNodeWithText("Abastecimentos").performClick()
+        step("aba-abastecimentos") { compose.onNodeWithText("Abastecimentos").performClick() }
         shot("05-abastecimentos")
 
         // 6. Relatórios
-        compose.onNodeWithContentDescription("Relatórios").performClick()
+        step("aba-relatorios") { compose.onNodeWithContentDescription("Relatórios").performClick() }
         shot("06-relatorios")
 
         // 7. Despesas
-        compose.onNodeWithContentDescription("Despesas").performClick()
+        step("aba-despesas") { compose.onNodeWithContentDescription("Despesas").performClick() }
         shot("07-despesas")
+        File(out, "diagnostico.txt").writeText(log.toString())
     }
 
     /** Dados de exemplo (fictícios). Retorna a rota da viagem mostrada no detalhe. */
