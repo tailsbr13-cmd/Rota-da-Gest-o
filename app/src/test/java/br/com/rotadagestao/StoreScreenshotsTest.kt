@@ -114,6 +114,7 @@ class StoreScreenshotsTest {
         capture("04-abastecimentos") { RotaApp(vm, startRoute = Routes.TRIPS, tripsTab = 1) }
         capture("05-relatorios") { RotaApp(vm, startRoute = Routes.REPORTS) }
         capture("06-despesas") { RotaApp(vm, startRoute = Routes.EXPENSES) }
+        capture("07-nova-viagem") { RotaApp(vm, startRoute = Routes.TRIPS, openRoute = Routes.tripForm()) }
     }
 
     /** Dados de exemplo (fictícios). Retorna o id da viagem mostrada no detalhe. */
@@ -125,7 +126,7 @@ class StoreScreenshotsTest {
         }
 
         val t1 = repo.saveTruck(TruckEntity(name = "Cavalo 01", model = "Carroceria aberta", year = 2020, plate = "RTA1G23",
-            currentKm = 122_600.0, createdDay = d(1, 6)))
+            currentKm = 121_400.0, createdDay = d(1, 6)))
         val t2 = repo.saveTruck(TruckEntity(name = "Bitruck 02", model = "Baú", year = 2018, plate = "GST4H56",
             currentKm = 287_400.0, createdDay = d(1, 6)))
 
@@ -154,22 +155,23 @@ class StoreScreenshotsTest {
             trip(t1, 5, back, "São Paulo", "SP", "Ribeirão Preto", "SP", 316.0, 230_000 + back * 9_000, tolls = listOf(2_550, 3_000))
             trip(t1, 14, back, "Campinas", "SP", "Curitiba", "PR", 520.0, 380_000 + back * 6_000, tolls = listOf(4_610, 2_340))
             trip(t2, 10, back, "Uberlândia", "MG", "Goiânia", "GO", 345.0, 290_000 + back * 5_000, tolls = listOf(1_650))
-            repo.saveFueling(FuelingEntity(truckId = t1, day = d(6, back), station = "Posto Rodovia", liters = 380.0,
-                pricePerLiterCents = 609, totalCents = 231_420, fullTank = false))
+            repo.saveFueling(FuelingEntity(truckId = t1, day = d(6, back), station = "Posto Rodovia", liters = 290.0,
+                pricePerLiterCents = 609, totalCents = 176_610, fullTank = false))
             repo.saveExpense(ExpenseEntity(truckId = t1, category = ExpenseCategory.FOOD, description = "Refeições", amountCents = 42_000,
                 day = d(15, back), paymentMethod = PaymentMethod.PIX))
         }
 
+        // Consumo realista (~3,2 km/L), tanque cheio a tanque cheio
         repo.saveFueling(FuelingEntity(truckId = t1, tripId = ida, day = d(2), station = "Posto Graal", odometer = 120_000.0,
-            liters = 410.0, pricePerLiterCents = 609, totalCents = 249_690, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
-        repo.saveFueling(FuelingEntity(truckId = t1, day = d(9), station = "Posto Castelo", odometer = 121_350.0,
-            liters = 432.0, pricePerLiterCents = 615, totalCents = 265_680, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
-        repo.saveFueling(FuelingEntity(truckId = t1, day = d(13), station = "Posto Régis", odometer = 122_600.0,
-            liters = 401.0, pricePerLiterCents = 599, totalCents = 240_200, fullTank = true, paymentMethod = PaymentMethod.PIX))
+            liters = 105.0, pricePerLiterCents = 609, totalCents = 63_945, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
+        repo.saveFueling(FuelingEntity(truckId = t1, day = d(8), station = "Posto Castelo", odometer = 120_700.0,
+            liters = 220.0, pricePerLiterCents = 615, totalCents = 135_300, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
+        repo.saveFueling(FuelingEntity(truckId = t1, day = d(13), station = "Posto Régis", odometer = 121_400.0,
+            liters = 218.0, pricePerLiterCents = 599, totalCents = 130_582, fullTank = true, paymentMethod = PaymentMethod.PIX))
         repo.saveFueling(FuelingEntity(truckId = t2, day = d(3), station = "Posto Triângulo", odometer = 286_100.0,
-            liters = 300.0, pricePerLiterCents = 605, totalCents = 181_500, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
-        repo.saveFueling(FuelingEntity(truckId = t2, day = d(10), station = "Posto Anhanguera", odometer = 287_100.0,
-            liters = 290.0, pricePerLiterCents = 612, totalCents = 177_480, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
+            liters = 110.0, pricePerLiterCents = 605, totalCents = 66_550, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
+        repo.saveFueling(FuelingEntity(truckId = t2, day = d(10), station = "Posto Anhanguera", odometer = 287_000.0,
+            liters = 280.0, pricePerLiterCents = 612, totalCents = 171_360, fullTank = true, paymentMethod = PaymentMethod.FUEL_CARD))
 
         repo.saveExpense(ExpenseEntity(truckId = t1, tripId = ida, category = ExpenseCategory.FOOD, description = "Almoço e jantar",
             amountCents = 9_800, day = d(2), paymentMethod = PaymentMethod.PIX))
@@ -184,7 +186,7 @@ class StoreScreenshotsTest {
         repo.saveMaintenance(MaintenanceEntity(truckId = t1, type = "Troca de óleo", description = "Óleo e filtros", workshop = "Oficina do Zé",
             amountCents = 125_000, day = d(7), odometer = 120_900.0, nextKm = 140_900.0))
         repo.saveMaintenance(MaintenanceEntity(truckId = t2, type = "Pneus", description = "2 pneus dianteiros", workshop = "Pneus Center",
-            amountCents = 280_000, day = d(12), odometer = 286_900.0))
+            amountCents = 280_000, day = d(12, 1), odometer = 284_900.0))
 
         return ida
     }
