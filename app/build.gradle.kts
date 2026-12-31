@@ -55,8 +55,10 @@ android {
             create("release") {
                 storeFile = file(ksFile)
                 storePassword = System.getenv("RG_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("RG_KEY_ALIAS")
-                keyPassword = System.getenv("RG_KEY_PASSWORD")
+                // O nome (alias) não é segredo: usa "rota-upload" se o secret não existir.
+                keyAlias = System.getenv("RG_KEY_ALIAS")?.trim()?.takeIf { it.isNotEmpty() } ?: "rota-upload"
+                // Na chave gerada para o projeto, a senha da chave é a mesma do arquivo.
+                keyPassword = System.getenv("RG_KEY_PASSWORD")?.takeIf { it.isNotEmpty() } ?: System.getenv("RG_KEYSTORE_PASSWORD")
             }
         }
     }
