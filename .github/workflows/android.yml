@@ -33,7 +33,14 @@ jobs:
       - name: Testes dos cálculos financeiros
         run: |
           set -o pipefail
-          ./gradlew testGithubDebugUnitTest --stacktrace 2>&1 | tee build-test.log
+          # Os testes de banco (Robolectric) baixam um componente do Android do Maven Central.
+          # Se o download falhar por instabilidade de rede, tenta mais duas vezes.
+          for i in 1 2 3; do
+            if ./gradlew testGithubDebugUnitTest --stacktrace 2>&1 | tee build-test.log; then exit 0; fi
+            if ! grep -q "MavenArtifactFetcher\|Could not GET\|Connection reset\|timed out" build-test.log; then exit 1; fi
+            echo "Falha de download, nova tentativa ($i/3)…"; sleep 20
+          done
+          exit 1
 
       - name: Gerar APK de testes (versão GitHub)
         run: |
