@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      HAS_KEYSTORE: ${{ secrets.RG_KEYSTORE_BASE64 != '' }}
       RG_SUPPORT_URL: ${{ vars.RG_SUPPORT_URL }}
     steps:
       - name: Baixar o código
@@ -34,12 +33,37 @@ jobs:
       - name: Testes dos cálculos financeiros
         run: |
           set -o pipefail
-          ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee build-test.log
+          ./gradlew testGithubDebugUnitTest --stacktrace 2>&1 | tee build-test.log
 
-      - name: Gerar APK
+      - name: Gerar APK de testes (versão GitHub)
         run: |
           set -o pipefail
-          ./gradlew assembleDebug --stacktrace 2>&1 | tee build-apk.log
+          ./gradlew assembleGithubDebug --stacktrace 2>&1 | tee build-apk.log
+
+      - name: Gerar AAB da Play Store (versão final otimizada)
+        env:
+          KEYSTORE_B64: ${{ secrets.RG_KEYSTORE_BASE64 }}
+          RG_KEYSTORE_PASSWORD: ${{ secrets.RG_KEYSTORE_PASSWORD }}
+          RG_KEY_ALIAS: ${{ secrets.RG_KEY_ALIAS }}
+          RG_KEY_PASSWORD: ${{ secrets.RG_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            export RG_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+          fi
+          ./gradlew bundlePlayRelease --stacktrace 2>&1 | tee build-aab.log
+          mkdir -p playstore
+          if [ -n "$KEYSTORE_B64" ]; then NOME="RotaDaGestao-playstore-build${{ github.run_number }}.aab"; else NOME="RotaDaGestao-playstore-build${{ github.run_number }}-SEM-ASSINATURA.aab"; fi
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "playstore/$NOME"
+          cp app/build/outputs/mapping/playRelease/mapping.txt playstore/mapping.txt 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Guardar o AAB da Play Store (aba Actions > Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: RotaDaGestao-PlayStore-AAB
+          path: playstore/*
 
       - name: Mostrar erros encontrados
         if: failure()
@@ -54,24 +78,10 @@ jobs:
       - name: Renomear APK
         run: |
           mkdir -p saida
-          cp app/build/outputs/apk/debug/app-debug.apk "saida/RotaDaGestao-build${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/github/debug/app-github-debug.apk "saida/RotaDaGestao-build${{ github.run_number }}.apk"
 
       - name: Gerar update.json (atualizador do app)
         run: python3 scripts/make_update_json.py "saida/RotaDaGestao-build${{ github.run_number }}.apk" ${{ github.run_number }}
-
-      - name: Gerar AAB de produção (somente se a chave da Play Store estiver configurada)
-        if: env.HAS_KEYSTORE == 'true'
-        env:
-          KEYSTORE_B64: ${{ secrets.RG_KEYSTORE_BASE64 }}
-          RG_KEYSTORE_PASSWORD: ${{ secrets.RG_KEYSTORE_PASSWORD }}
-          RG_KEY_ALIAS: ${{ secrets.RG_KEY_ALIAS }}
-          RG_KEY_PASSWORD: ${{ secrets.RG_KEY_PASSWORD }}
-        run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          export RG_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
-          ./gradlew bundleRelease assembleRelease --stacktrace
-          cp app/build/outputs/bundle/release/app-release.aab saida/RotaDaGestao-playstore.aab
-          cp app/build/outputs/apk/release/app-release.apk saida/RotaDaGestao-release.apk
 
       - name: Guardar arquivos da compilação
         uses: actions/upload-artifact@v4

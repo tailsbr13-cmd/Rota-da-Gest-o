@@ -56,7 +56,7 @@ O exemplo do briefing está nos testes: fretes de R$ 18.500 menos R$ 3.500 de co
 - **Municípios:** `app/src/main/assets/municipios.csv`, a partir de [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros) (MIT), com estimativas de população do IBGE via [rfsaldanha/brpop](https://github.com/rfsaldanha/brpop) (MIT), usadas para ordenar as sugestões.
 - **Banco v3:** as migrações 1→2 (UF e código IBGE nas viagens) e 2→3 (tabela `tolls`, um registro por pedágio) não apagam nada. Um teste no CI confere o SQL das migrações contra o esquema gerado pelo Room.
 - **Rotas:** [OSRM](https://project-osrm.org) público (`router.project-osrm.org`). Esse servidor é gratuito e de uso leve, sem garantia de disponibilidade. Para publicar em escala, troque `RouteService.BASE_URL` por um servidor próprio ou por um serviço com chave (por exemplo, OpenRouteService).
-- minSdk 26 (Android 8.0), targetSdk 35.
+- minSdk 26 (Android 8.0), targetSdk 36 (Android 16, exigido pela Play desde 31/08/2026).
 
 ## Testes
 
@@ -74,6 +74,16 @@ O exemplo do briefing está nos testes: fretes de R$ 18.500 menos R$ 3.500 de co
 - Para a Play Store, compile com `RG_PLAY_STORE=true`: o atualizador fica desligado, porque a loja não permite autoatualização.
 
 ## Publicação na Play Store
+
+O passo a passo completo, com os textos da loja, a segurança dos dados, a declaração do GPS e o teste fechado, está em **[PUBLICAR-NA-PLAY.md](PUBLICAR-NA-PLAY.md)**.
+
+O projeto tem duas versões (`productFlavors`):
+- **play:** vai para a Play Store como `.aab` assinado. Não tem autoatualização nem a permissão `REQUEST_INSTALL_PACKAGES`.
+- **github:** o APK de testes da aba Releases, com o atualizador.
+
+Comandos: `./gradlew bundlePlayRelease` (loja) e `./gradlew assembleGithubDebug` (testes).
+
+### Antes (histórico)
 
 Veja a parte 3 de [PASSO-A-PASSO-APK.md](PASSO-A-PASSO-APK.md).
 

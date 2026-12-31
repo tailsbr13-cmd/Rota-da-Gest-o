@@ -160,7 +160,8 @@ fun SettingsScreen(vm: AppViewModel, onTrucks: () -> Unit, onBackup: () -> Unit,
             }
             SectionTitle("Sobre")
             RCard {
-                NavRow(Icons.Default.SystemUpdate, "Atualizações", "Versão " + BuildConfig.VERSION_NAME + " · verificar novas versões", onUpdates)
+                // Na versão da Play Store, as atualizações são feitas pela própria loja.
+                if (BuildConfig.UPDATER_ENABLED) NavRow(Icons.Default.SystemUpdate, "Atualizações", "Versão " + BuildConfig.VERSION_NAME + " · verificar novas versões", onUpdates)
                 NavRow(Icons.Default.Info, "Informações do aplicativo", "Versão " + BuildConfig.VERSION_NAME, onAbout)
                 NavRow(Icons.Default.PrivacyTip, "Política de privacidade", null, onPrivacy)
             }
@@ -413,7 +414,10 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 "Notificações" to "Usadas apenas para o fechamento mensal (todo dia 1º) e para indicar que o GPS está medindo. Você pode desativá-las em Ajustes.",
                 "Backup e PDF" to "Os arquivos de backup e os relatórios em PDF são gerados no aparelho. O backup automático grava apenas na pasta que você escolher. Nada sai do celular sem que você escolha.",
                 "Central de Suporte" to "Quando você envia um chamado, a categoria, a descrição, a imagem anexada (se houver), a versão do app e o modelo do celular são enviados por e-mail à equipe do Rota da Gestão. Nenhum dado financeiro, viagem ou caminhão é incluído.",
-                "Atualizações" to "O app consulta o GitHub (repositório oficial do Rota da Gestão) para saber se há versão nova. Nessa consulta nenhum dado seu é enviado. O APK baixado só é instalado depois de conferido e com a sua confirmação no instalador do Android.",
+                "Atualizações" to (if (BuildConfig.UPDATER_ENABLED)
+                    "Esta versão de testes consulta o GitHub (repositório oficial do Rota da Gestão) para saber se há versão nova. Nessa consulta nenhum dado seu é enviado. O APK baixado só é instalado depois de conferido e com a sua confirmação no instalador do Android."
+                else "As atualizações são entregues pela Google Play. O app não baixa nem instala nada por conta própria."),
+                "Versão completa desta política" to "Disponível em: tailsbr13-cmd.github.io/Rota-da-Gest-o/privacidade",
                 "Exclusão" to "Você pode excluir qualquer registro a qualquer momento. Ao desinstalar o aplicativo, todos os dados salvos nele são apagados do aparelho — faça um backup antes.",
                 "Contato" to "Dúvidas sobre privacidade podem ser enviadas ao desenvolvedor pelo canal informado na página do aplicativo na Google Play."
             )

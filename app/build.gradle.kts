@@ -7,27 +7,41 @@ plugins {
 
 android {
     namespace = "br.com.rotadagestao"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "br.com.rotadagestao"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36  // Play Store exige Android 16 (API 36) para apps novos desde 31/08/2026
         // versionCode = número da compilação no GitHub (sempre maior que o anterior => nunca há downgrade).
         // Fora do GitHub usa o valor fixo abaixo.
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 3
-        versionName = "1.4.0"
-        // Atualizador via GitHub Releases (desligue para a versão da Play Store: a loja não permite autoatualização).
+        versionName = "1.5.0"
+        // Repositório do atualizador (usado só na versão "github", ver productFlavors).
         buildConfigField("String", "UPDATE_REPO", "\"tailsbr13-cmd/Rota-da-Gest-o\"")
         // Central de Suporte: endereço do serviço de envio (Google Apps Script). Vazio = abre o app de e-mail.
         // Endereço padrão abaixo; para trocar sem mexer no código, crie a variável RG_SUPPORT_URL no GitHub (Actions > Variables).
         val supportUrl = System.getenv("RG_SUPPORT_URL")?.trim()?.takeIf { it.isNotEmpty() }
             ?: "https://script.google.com/macros/s/AKfycbzTNUC_nXb7aggbtqUWnh-_pcK72RdYC0nJRcVm2QZKQ-XIK1pNbe47QFjQJeS6FiPk/exec"
         buildConfigField("String", "SUPPORT_URL", "\"" + supportUrl + "\"")
-        buildConfigField("boolean", "UPDATER_ENABLED", (System.getenv("RG_PLAY_STORE") != "true").toString())
     }
 
-    // Assinatura de release opcional: configure os "secrets" no GitHub (ver PUBLICACAO.md).
+    // Duas versões do mesmo app:
+    //  - play:   publicada na Google Play. SEM autoatualização e SEM permissão de instalar apps (política da loja).
+    //  - github: APK de testes distribuído pelo GitHub Releases, com o atualizador automático.
+    flavorDimensions += "distribuicao"
+    productFlavors {
+        create("play") {
+            dimension = "distribuicao"
+            buildConfigField("boolean", "UPDATER_ENABLED", "false")
+        }
+        create("github") {
+            dimension = "distribuicao"
+            buildConfigField("boolean", "UPDATER_ENABLED", "true")
+        }
+    }
+
+    // Assinatura da versão final (Play Store): configure os "secrets" no GitHub (ver PUBLICAR-NA-PLAY.md).
     val ksFile = System.getenv("RG_KEYSTORE_FILE")
     signingConfigs {
         // Chave fixa de teste: assim cada APK novo instala POR CIMA do anterior, sem perder os dados.

@@ -190,6 +190,20 @@ fun SupportScreen(vm: AppViewModel, onBack: () -> Unit) {
                         if (s.retryable) PrimaryButton("Tentar novamente", onClick = { current?.let { submit(it, image) } }, modifier = Modifier.weight(1f))
                         OutlinedButton(onClick = { ui = SendUi.Editing }, modifier = Modifier.height(54.dp)) { Text("Editar") }
                     }
+                    // Plano B: se o serviço de envio estiver fora do ar, o chamado pode sair pelo app de e-mail.
+                    if (SupportService.integrated) OutlinedButton(
+                        onClick = {
+                            val t = current ?: return@OutlinedButton
+                            try {
+                                ctx.startActivity(SupportService.emailIntent(ctx, t, image))
+                                SupportService.record(ctx, t, image, TicketStatus.EMAIL_APP)
+                                ui = SendUi.OpenedEmail(t.id)
+                            } catch (e: Exception) {
+                                vm.toast("Nenhum app de e-mail foi encontrado no celular.")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp), shape = MaterialTheme.shapes.medium
+                    ) { Text("Enviar pelo app de e-mail") }
                 }
                 else -> {
                     val sending = s is SendUi.Sending
