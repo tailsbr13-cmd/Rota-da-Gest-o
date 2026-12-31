@@ -86,6 +86,12 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        // Robolectric baixa o "android-all" na primeira execução: usa o espelho do Maven Central
+        // mantido pelo Google (mais estável) e o cache ~/.m2 entre compilações (ver workflow).
+        unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+        }
     }
 }
 
