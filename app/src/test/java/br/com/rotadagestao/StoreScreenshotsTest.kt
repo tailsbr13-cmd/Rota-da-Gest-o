@@ -48,7 +48,7 @@ import java.time.YearMonth
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(application = Application::class, sdk = [34], qualifiers = "w360dp-h640dp-xxhdpi-port")
+@Config(application = Application::class, sdk = [34], qualifiers = "w360dp-h640dp-port-xxhdpi")
 class StoreScreenshotsTest {
 
     @get:Rule
